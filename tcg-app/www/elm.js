@@ -5100,8 +5100,104 @@ var $author$project$Main$ClockInitialized = function (a) {
 	return {$: 'ClockInitialized', a: a};
 };
 var $elm$json$Json$Decode$int = _Json_decodeInt;
+var $elm$core$Maybe$map = F2(
+	function (f, maybe) {
+		if (maybe.$ === 'Just') {
+			var value = maybe.a;
+			return $elm$core$Maybe$Just(
+				f(value));
+		} else {
+			return $elm$core$Maybe$Nothing;
+		}
+	});
 var $elm$json$Json$Decode$list = _Json_decodeList;
 var $elm$json$Json$Decode$field = _Json_decodeField;
+var $elm$json$Json$Decode$string = _Json_decodeString;
+var $elm$core$Result$toMaybe = function (result) {
+	if (result.$ === 'Ok') {
+		var v = result.a;
+		return $elm$core$Maybe$Just(v);
+	} else {
+		return $elm$core$Maybe$Nothing;
+	}
+};
+var $author$project$Main$CardsTab = {$: 'CardsTab'};
+var $author$project$Main$Epic = {$: 'Epic'};
+var $author$project$Main$Rare = {$: 'Rare'};
+var $author$project$Main$Stats = F3(
+	function (health, attack, defense) {
+		return {attack: attack, health: health, defense: defense};
+	});
+var $author$project$Main$Common = {$: 'Common'};
+var $author$project$Main$Uncommon = {$: 'Uncommon'};
+var $author$project$Main$Legendary = {$: 'Legendary'};
+var $author$project$Main$CardTemplate = F4(
+	function (name, rarity, stats, artUrl) {
+		return {name: name, stats: stats, artUrl: artUrl, rarity: rarity};
+	});
+var $author$project$Main$cardPool = _List_fromArray(
+	[
+		A4(
+		$author$project$Main$CardTemplate,
+		'Ember Whelp',
+		$author$project$Main$Common,
+		A3($author$project$Main$Stats, 20, 5, 3),
+		$elm$core$Maybe$Nothing),
+		A4(
+		$author$project$Main$CardTemplate,
+		'River Sprite',
+		$author$project$Main$Common,
+		A3($author$project$Main$Stats, 18, 4, 4),
+		$elm$core$Maybe$Nothing),
+		A4(
+		$author$project$Main$CardTemplate,
+		'Stone Guard',
+		$author$project$Main$Uncommon,
+		A3($author$project$Main$Stats, 30, 6, 8),
+		$elm$core$Maybe$Nothing),
+		A4(
+		$author$project$Main$CardTemplate,
+		'Wind Dancer',
+		$author$project$Main$Uncommon,
+		A3($author$project$Main$Stats, 22, 8, 5),
+		$elm$core$Maybe$Nothing),
+		A4(
+		$author$project$Main$CardTemplate,
+		'Frost Warden',
+		$author$project$Main$Rare,
+		A3($author$project$Main$Stats, 40, 12, 10),
+		$elm$core$Maybe$Nothing),
+		A4(
+		$author$project$Main$CardTemplate,
+		'Shadow Blade',
+		$author$project$Main$Rare,
+		A3($author$project$Main$Stats, 35, 15, 7),
+		$elm$core$Maybe$Nothing),
+		A4(
+		$author$project$Main$CardTemplate,
+		'Storm Titan',
+		$author$project$Main$Epic,
+		A3($author$project$Main$Stats, 55, 20, 15),
+		$elm$core$Maybe$Nothing),
+		A4(
+		$author$project$Main$CardTemplate,
+		'Void Reaper',
+		$author$project$Main$Epic,
+		A3($author$project$Main$Stats, 50, 25, 12),
+		$elm$core$Maybe$Nothing),
+		A4(
+		$author$project$Main$CardTemplate,
+		'Celestial Dragon',
+		$author$project$Main$Legendary,
+		A3($author$project$Main$Stats, 80, 35, 25),
+		$elm$core$Maybe$Nothing),
+		A4(
+		$author$project$Main$CardTemplate,
+		'Eternal Phoenix',
+		$author$project$Main$Legendary,
+		A3($author$project$Main$Stats, 75, 40, 20),
+		$elm$core$Maybe$Nothing)
+	]);
 var $elm$json$Json$Decode$map = _Json_map1;
 var $author$project$Main$Card = F5(
 	function (id, name, rarity, stats, artUrl) {
@@ -5109,7 +5205,6 @@ var $author$project$Main$Card = F5(
 	});
 var $elm$json$Json$Decode$map5 = _Json_map5;
 var $elm$json$Json$Decode$oneOf = _Json_oneOf;
-var $elm$json$Json$Decode$string = _Json_decodeString;
 var $elm$json$Json$Decode$succeed = _Json_succeed;
 var $elm$json$Json$Decode$null = _Json_decodeNull;
 var $elm$json$Json$Decode$nullable = function (decoder) {
@@ -5121,21 +5216,12 @@ var $elm$json$Json$Decode$nullable = function (decoder) {
 			]));
 };
 var $elm$json$Json$Decode$map3 = _Json_map3;
-var $author$project$Main$Stats = F3(
-	function (health, attack, defense) {
-		return {attack: attack, health: health, defense: defense};
-	});
 var $author$project$Main$statsDecoder = A4(
 	$elm$json$Json$Decode$map3,
 	$author$project$Main$Stats,
 	A2($elm$json$Json$Decode$field, 'health', $elm$json$Json$Decode$int),
 	A2($elm$json$Json$Decode$field, 'attack', $elm$json$Json$Decode$int),
 	A2($elm$json$Json$Decode$field, 'defense', $elm$json$Json$Decode$int));
-var $author$project$Main$Epic = {$: 'Epic'};
-var $author$project$Main$Rare = {$: 'Rare'};
-var $author$project$Main$Common = {$: 'Common'};
-var $author$project$Main$Uncommon = {$: 'Uncommon'};
-var $author$project$Main$Legendary = {$: 'Legendary'};
 var $author$project$Main$rarityFromString = function (value) {
 	switch (value) {
 		case 'Uncommon':
@@ -5170,6 +5256,15 @@ var $author$project$Main$cardDecoder = A6(
 				$elm$json$Json$Decode$succeed($elm$core$Maybe$Nothing)
 			])));
 var $elm$json$Json$Decode$decodeValue = _Json_run;
+var $elm$core$Maybe$withDefault = F2(
+	function (_default, maybe) {
+		if (maybe.$ === 'Just') {
+			var value = maybe.a;
+			return value;
+		} else {
+			return _default;
+		}
+	});
 var $elm$core$Result$withDefault = F2(
 	function (def, result) {
 		if (result.$ === 'Ok') {
@@ -5179,7 +5274,85 @@ var $elm$core$Result$withDefault = F2(
 			return def;
 		}
 	});
+var $elm$json$Json$Decode$map4 = _Json_map4;
+var $elm$json$Json$Decode$fail = _Json_fail;
+var $elm$json$Json$Decode$andThen = _Json_andThen;
+var $author$project$Main$rarityDecoder = A2(
+	$elm$json$Json$Decode$andThen,
+	function (value) {
+		switch (value) {
+			case 'Common':
+				return $elm$json$Json$Decode$succeed($author$project$Main$Common);
+			case 'Uncommon':
+				return $elm$json$Json$Decode$succeed($author$project$Main$Uncommon);
+			case 'Rare':
+				return $elm$json$Json$Decode$succeed($author$project$Main$Rare);
+			case 'Epic':
+				return $elm$json$Json$Decode$succeed($author$project$Main$Epic);
+			case 'Legendary':
+				return $elm$json$Json$Decode$succeed($author$project$Main$Legendary);
+			default:
+				return $elm$json$Json$Decode$fail('Unknown card rarity: ' + value);
+		}
+	},
+	$elm$json$Json$Decode$string);
+var $author$project$Main$cardTemplateDecoder = A5(
+	$elm$json$Json$Decode$map4,
+	$author$project$Main$CardTemplate,
+	A2($elm$json$Json$Decode$field, 'name', $elm$json$Json$Decode$string),
+	A2($elm$json$Json$Decode$field, 'rarity', $author$project$Main$rarityDecoder),
+	A4(
+		$elm$json$Json$Decode$map3,
+		$author$project$Main$Stats,
+		A2($elm$json$Json$Decode$field, 'health', $elm$json$Json$Decode$int),
+		A2($elm$json$Json$Decode$field, 'attack', $elm$json$Json$Decode$int),
+		A2($elm$json$Json$Decode$field, 'defense', $elm$json$Json$Decode$int)),
+	$elm$json$Json$Decode$oneOf(
+		_List_fromArray(
+			[
+				A2(
+				$elm$json$Json$Decode$field,
+				'artUrl',
+				$elm$json$Json$Decode$nullable($elm$json$Json$Decode$string)),
+				$elm$json$Json$Decode$succeed($elm$core$Maybe$Nothing)
+			])));
 var $author$project$Main$decodeSavedState = function (value) {
+	var catalogErrorFromFlags = $elm$core$Result$toMaybe(
+		A2(
+			$elm$json$Json$Decode$decodeValue,
+			A2($elm$json$Json$Decode$field, 'catalogError', $elm$json$Json$Decode$string),
+			value));
+	var catalogResult = A2(
+		$elm$json$Json$Decode$decodeValue,
+		A2(
+			$elm$json$Json$Decode$field,
+			'cardCatalog',
+			$elm$json$Json$Decode$list($author$project$Main$cardTemplateDecoder)),
+		value);
+	var _v0 = function () {
+		if (catalogResult.$ === 'Ok') {
+			if (!catalogResult.a.b) {
+				return _Utils_Tuple2($author$project$Main$cardPool, 'The card catalog is empty; using the built-in cards.');
+			} else {
+				var templates = catalogResult.a;
+				return _Utils_Tuple2(templates, '');
+			}
+		} else {
+			return _Utils_Tuple2(
+				$author$project$Main$cardPool,
+				A2(
+					$elm$core$Maybe$withDefault,
+					'Could not read the card catalog; using the built-in cards.',
+					A2(
+						$elm$core$Maybe$map,
+						function (message) {
+							return 'Could not load www/cards.json: ' + (message + '. Using the built-in cards.');
+						},
+						catalogErrorFromFlags)));
+		}
+	}();
+	var catalog = _v0.a;
+	var catalogError = _v0.b;
 	var lastDrawTime = A2(
 		$elm$core$Result$withDefault,
 		0,
@@ -5215,12 +5388,19 @@ var $author$project$Main$decodeSavedState = function (value) {
 		log: _List_Nil,
 		tokens: A2($elm$core$Basics$max, 0, tokens),
 		scanning: false,
+		activeTab: $author$project$Main$CardsTab,
 		lastDrawn: _List_Nil,
+		sortOrder: 'newest',
 		collection: collection,
 		nextCardId: A2($elm$core$Basics$max, 0, nextCardId),
+		cardCatalog: catalog,
 		currentTime: 0,
+		drawPending: false,
+		catalogError: catalogError,
 		lastDrawTime: A2($elm$core$Basics$max, 0, lastDrawTime),
+		rarityFilter: $elm$core$Maybe$Nothing,
 		pendingTradeId: $elm$core$Maybe$Nothing,
+		selectedCardId: $elm$core$Maybe$Nothing,
 		connectedDevice: $elm$core$Maybe$Nothing,
 		connectionStatus: 'Not connected',
 		advertisingStatus: 'Starting broadcast...',
@@ -5258,23 +5438,96 @@ var $elm$virtual_dom$VirtualDom$toHandlerInt = function (handler) {
 };
 var $elm$html$Html$p = _VirtualDom_node('p');
 var $elm$html$Html$h1 = _VirtualDom_node('h1');
-var $elm$html$Html$h2 = _VirtualDom_node('h2');
-var $elm$html$Html$h3 = _VirtualDom_node('h3');
+var $elm$html$Html$div = _VirtualDom_node('div');
+var $elm$html$Html$span = _VirtualDom_node('span');
+var $elm$virtual_dom$VirtualDom$text = _VirtualDom_text;
+var $elm$html$Html$text = $elm$virtual_dom$VirtualDom$text;
+var $elm$json$Json$Encode$string = _Json_wrap;
+var $elm$html$Html$Attributes$stringProperty = F2(
+	function (key, string) {
+		return A2(
+			_VirtualDom_property,
+			key,
+			$elm$json$Json$Encode$string(string));
+	});
+var $elm$html$Html$Attributes$class = $elm$html$Html$Attributes$stringProperty('className');
+var $elm$html$Html$main_ = _VirtualDom_node('main');
+var $elm$html$Html$Attributes$title = $elm$html$Html$Attributes$stringProperty('title');
+var $elm$html$Html$footer = _VirtualDom_node('footer');
+var $elm$html$Html$header = _VirtualDom_node('header');
+var $elm$core$Basics$ge = _Utils_ge;
+var $elm$core$Basics$not = _Basics_not;
+var $author$project$Main$tokensForDraw = 10;
+var $elm$core$Basics$min = F2(
+	function (x, y) {
+		return (_Utils_cmp(x, y) < 0) ? x : y;
+	});
+var $author$project$Main$drawCooldownMs = (60 * 60) * 1000;
+var $author$project$Main$remainingCooldownMs = function (model) {
+	return (model.lastDrawTime <= 0) ? 0 : A2(
+		$elm$core$Basics$min,
+		$author$project$Main$drawCooldownMs,
+		A2($elm$core$Basics$max, 0, $author$project$Main$drawCooldownMs - (model.currentTime - model.lastDrawTime)));
+};
+var $author$project$Main$canDraw = function (model) {
+	return (model.currentTime > 0) && ((!model.drawPending) && ((!$author$project$Main$remainingCooldownMs(model)) || (_Utils_cmp(model.tokens, $author$project$Main$tokensForDraw) > -1)));
+};
+var $elm$html$Html$nav = _VirtualDom_node('nav');
+var $author$project$Main$BattleTab = {$: 'BattleTab'};
+var $elm$html$Html$button = _VirtualDom_node('button');
+var $elm$virtual_dom$VirtualDom$on = _VirtualDom_on;
+var $elm$virtual_dom$VirtualDom$Normal = function (a) {
+	return {$: 'Normal', a: a};
+};
+var $elm$html$Html$Events$on = F2(
+	function (event, decoder) {
+		return A2(
+			$elm$virtual_dom$VirtualDom$on,
+			event,
+			$elm$virtual_dom$VirtualDom$Normal(decoder));
+	});
+var $elm$html$Html$Events$onClick = function (msg) {
+	return A2(
+		$elm$html$Html$Events$on,
+		'click',
+		$elm$json$Json$Decode$succeed(msg));
+};
+var $author$project$Main$ChangeTab = function (a) {
+	return {$: 'ChangeTab', a: a};
+};
+var $author$project$Main$tabButton = F3(
+	function (activeTab, tab, label) {
+		return A2(
+			$elm$html$Html$button,
+			_List_fromArray(
+				[
+					$elm$html$Html$Attributes$class(
+					_Utils_eq(activeTab, tab) ? 'tab-button active' : 'tab-button'),
+					$elm$html$Html$Events$onClick(
+					$author$project$Main$ChangeTab(tab))
+				]),
+			_List_fromArray(
+				[
+					$elm$html$Html$text(label)
+				]));
+	});
+var $author$project$Main$TradingTab = {$: 'TradingTab'};
+var $author$project$Main$viewTabs = function (activeTab) {
+	return A2(
+		$elm$html$Html$nav,
+		_List_fromArray(
+			[
+				$elm$html$Html$Attributes$class('tab-nav')
+			]),
+		_List_fromArray(
+			[
+				A3($author$project$Main$tabButton, activeTab, $author$project$Main$CardsTab, 'Cards'),
+				A3($author$project$Main$tabButton, activeTab, $author$project$Main$TradingTab, 'Trading'),
+				A3($author$project$Main$tabButton, activeTab, $author$project$Main$BattleTab, 'Battle · WIP')
+			]));
+};
 var $elm$html$Html$li = _VirtualDom_node('li');
 var $elm$html$Html$ul = _VirtualDom_node('ul');
-var $elm$html$Html$div = _VirtualDom_node('div');
-var $elm$core$Maybe$map = F2(
-	function (f, maybe) {
-		if (maybe.$ === 'Just') {
-			var value = maybe.a;
-			return $elm$core$Maybe$Just(
-				f(value));
-		} else {
-			return $elm$core$Maybe$Nothing;
-		}
-	});
-var $elm$core$Basics$not = _Basics_not;
-var $elm$html$Html$span = _VirtualDom_node('span');
 var $elm$core$List$takeReverse = F3(
 	function (n, list, kept) {
 		takeReverse:
@@ -5401,40 +5654,6 @@ var $elm$core$List$take = F2(
 	function (n, list) {
 		return A3($elm$core$List$takeFast, 0, n, list);
 	});
-var $elm$virtual_dom$VirtualDom$text = _VirtualDom_text;
-var $elm$html$Html$text = $elm$virtual_dom$VirtualDom$text;
-var $elm$json$Json$Encode$string = _Json_wrap;
-var $elm$html$Html$Attributes$stringProperty = F2(
-	function (key, string) {
-		return A2(
-			_VirtualDom_property,
-			key,
-			$elm$json$Json$Encode$string(string));
-	});
-var $elm$html$Html$Attributes$class = $elm$html$Html$Attributes$stringProperty('className');
-var $elm$html$Html$main_ = _VirtualDom_node('main');
-var $elm$virtual_dom$VirtualDom$style = _VirtualDom_style;
-var $elm$html$Html$Attributes$style = $elm$virtual_dom$VirtualDom$style;
-var $elm$html$Html$Attributes$title = $elm$html$Html$Attributes$stringProperty('title');
-var $elm$html$Html$button = _VirtualDom_node('button');
-var $elm$html$Html$footer = _VirtualDom_node('footer');
-var $elm$html$Html$header = _VirtualDom_node('header');
-var $elm$core$Basics$ge = _Utils_ge;
-var $author$project$Main$tokensForDraw = 10;
-var $elm$core$Basics$min = F2(
-	function (x, y) {
-		return (_Utils_cmp(x, y) < 0) ? x : y;
-	});
-var $author$project$Main$drawCooldownMs = (60 * 60) * 1000;
-var $author$project$Main$remainingCooldownMs = function (model) {
-	return (model.lastDrawTime <= 0) ? 0 : A2(
-		$elm$core$Basics$min,
-		$author$project$Main$drawCooldownMs,
-		A2($elm$core$Basics$max, 0, $author$project$Main$drawCooldownMs - (model.currentTime - model.lastDrawTime)));
-};
-var $author$project$Main$canDraw = function (model) {
-	return (model.currentTime > 0) && ((!$author$project$Main$remainingCooldownMs(model)) || (_Utils_cmp(model.tokens, $author$project$Main$tokensForDraw) > -1));
-};
 var $elm$core$List$isEmpty = function (xs) {
 	if (!xs.b) {
 		return true;
@@ -5442,24 +5661,88 @@ var $elm$core$List$isEmpty = function (xs) {
 		return false;
 	}
 };
-var $elm$virtual_dom$VirtualDom$on = _VirtualDom_on;
-var $elm$virtual_dom$VirtualDom$Normal = function (a) {
-	return {$: 'Normal', a: a};
+var $elm$html$Html$section = _VirtualDom_node('section');
+var $author$project$Main$viewActivity = function (log) {
+	return $elm$core$List$isEmpty(log) ? $elm$html$Html$text('') : A2(
+		$elm$html$Html$section,
+		_List_fromArray(
+			[
+				$elm$html$Html$Attributes$class('activity-section')
+			]),
+		_List_fromArray(
+			[
+				A2(
+				$elm$html$Html$p,
+				_List_fromArray(
+					[
+						$elm$html$Html$Attributes$class('eyebrow')
+					]),
+				_List_fromArray(
+					[
+						$elm$html$Html$text('RECENT CHRONICLE')
+					])),
+				A2(
+				$elm$html$Html$ul,
+				_List_fromArray(
+					[
+						$elm$html$Html$Attributes$class('activity-list')
+					]),
+				A2(
+					$elm$core$List$take,
+					4,
+					A2(
+						$elm$core$List$map,
+						function (entry) {
+							return A2(
+								$elm$html$Html$li,
+								_List_Nil,
+								_List_fromArray(
+									[
+										$elm$html$Html$text(entry)
+									]));
+						},
+						log)))
+			]));
 };
-var $elm$html$Html$Events$on = F2(
+var $elm$html$Html$h2 = _VirtualDom_node('h2');
+var $elm$html$Html$h3 = _VirtualDom_node('h3');
+var $elm$html$Html$label = _VirtualDom_node('label');
+var $elm$virtual_dom$VirtualDom$style = _VirtualDom_style;
+var $elm$html$Html$Attributes$style = $elm$virtual_dom$VirtualDom$style;
+var $elm$html$Html$Attributes$value = $elm$html$Html$Attributes$stringProperty('value');
+var $elm$html$Html$option = _VirtualDom_node('option');
+var $elm$html$Html$select = _VirtualDom_node('select');
+var $elm$html$Html$Events$alwaysStop = function (x) {
+	return _Utils_Tuple2(x, true);
+};
+var $elm$json$Json$Decode$at = F2(
+	function (fields, decoder) {
+		return A3($elm$core$List$foldr, $elm$json$Json$Decode$field, decoder, fields);
+	});
+var $elm$html$Html$Events$targetValue = A2(
+	$elm$json$Json$Decode$at,
+	_List_fromArray(
+		['target', 'value']),
+	$elm$json$Json$Decode$string);
+var $elm$virtual_dom$VirtualDom$MayStopPropagation = function (a) {
+	return {$: 'MayStopPropagation', a: a};
+};
+var $elm$html$Html$Events$stopPropagationOn = F2(
 	function (event, decoder) {
 		return A2(
 			$elm$virtual_dom$VirtualDom$on,
 			event,
-			$elm$virtual_dom$VirtualDom$Normal(decoder));
+			$elm$virtual_dom$VirtualDom$MayStopPropagation(decoder));
 	});
-var $elm$html$Html$Events$onClick = function (msg) {
+var $elm$html$Html$Events$onInput = function (tagger) {
 	return A2(
-		$elm$html$Html$Events$on,
-		'click',
-		$elm$json$Json$Decode$succeed(msg));
+		$elm$html$Html$Events$stopPropagationOn,
+		'input',
+		A2(
+			$elm$json$Json$Decode$map,
+			$elm$html$Html$Events$alwaysStop,
+			A2($elm$json$Json$Decode$map, tagger, $elm$html$Html$Events$targetValue)));
 };
-var $elm$html$Html$section = _VirtualDom_node('section');
 var $elm$json$Json$Encode$bool = _Json_wrap;
 var $elm$html$Html$Attributes$boolProperty = F2(
 	function (key, bool) {
@@ -5469,55 +5752,18 @@ var $elm$html$Html$Attributes$boolProperty = F2(
 			$elm$json$Json$Encode$bool(bool));
 	});
 var $elm$html$Html$Attributes$disabled = $elm$html$Html$Attributes$boolProperty('disabled');
+var $elm$html$Html$Attributes$selected = $elm$html$Html$Attributes$boolProperty('selected');
 var $elm$html$Html$Attributes$alt = $elm$html$Html$Attributes$stringProperty('alt');
 var $elm$html$Html$img = _VirtualDom_node('img');
-var $elm$core$Basics$neq = _Utils_notEqual;
 var $elm$html$Html$Attributes$src = function (url) {
 	return A2(
 		$elm$html$Html$Attributes$stringProperty,
 		'src',
 		_VirtualDom_noJavaScriptOrHtmlUri(url));
 };
-var $elm$html$Html$article = _VirtualDom_node('article');
 var $elm$core$String$toLower = _String_toLower;
-var $author$project$Main$viewStat = F2(
-	function (label, value) {
-		return A2(
-			$elm$html$Html$div,
-			_List_fromArray(
-				[
-					$elm$html$Html$Attributes$class('stat')
-				]),
-			_List_fromArray(
-				[
-					A2(
-					$elm$html$Html$span,
-					_List_fromArray(
-						[
-							$elm$html$Html$Attributes$class('stat-label')
-						]),
-					_List_fromArray(
-						[
-							$elm$html$Html$text(label)
-						])),
-					A2(
-					$elm$html$Html$span,
-					_List_fromArray(
-						[
-							$elm$html$Html$Attributes$class('stat-value')
-						]),
-					_List_fromArray(
-						[
-							$elm$html$Html$text(
-							$elm$core$String$fromInt(value))
-						]))
-				]));
-	});
-var $author$project$Main$OfferCard = function (a) {
-	return {$: 'OfferCard', a: a};
-};
-var $author$project$Main$DiscardCard = function (a) {
-	return {$: 'DiscardCard', a: a};
+var $author$project$Main$SelectCard = function (a) {
+	return {$: 'SelectCard', a: a};
 };
 var $author$project$Main$rarityToString = function (rarity) {
 	switch (rarity.$) {
@@ -5533,32 +5779,17 @@ var $author$project$Main$rarityToString = function (rarity) {
 			return 'Legendary';
 	}
 };
-var $author$project$Main$tokensForRarity = function (rarity) {
-	switch (rarity.$) {
-		case 'Common':
-			return 1;
-		case 'Uncommon':
-			return 2;
-		case 'Rare':
-			return 4;
-		case 'Epic':
-			return 8;
-		default:
-			return 15;
-	}
-};
 var $author$project$Main$viewCard = F2(
 	function (model, card) {
-		var isPending = _Utils_eq(
-			model.pendingTradeId,
-			$elm$core$Maybe$Just(card.id));
 		return A2(
-			$elm$html$Html$article,
+			$elm$html$Html$button,
 			_List_fromArray(
 				[
 					$elm$html$Html$Attributes$class(
-					'card-tile rarity-' + $elm$core$String$toLower(
-						$author$project$Main$rarityToString(card.rarity)))
+					'card-tile card-tile-button rarity-' + $elm$core$String$toLower(
+						$author$project$Main$rarityToString(card.rarity))),
+					$elm$html$Html$Events$onClick(
+					$author$project$Main$SelectCard(card.id))
 				]),
 			_List_fromArray(
 				[
@@ -5649,59 +5880,872 @@ var $author$project$Main$viewCard = F2(
 							$elm$html$Html$div,
 							_List_fromArray(
 								[
-									$elm$html$Html$Attributes$class('stats-row')
-								]),
-							_List_fromArray(
-								[
-									A2($author$project$Main$viewStat, 'HP', card.stats.health),
-									A2($author$project$Main$viewStat, 'ATK', card.stats.attack),
-									A2($author$project$Main$viewStat, 'DEF', card.stats.defense)
-								])),
-							A2(
-							$elm$html$Html$div,
-							_List_fromArray(
-								[
-									$elm$html$Html$Attributes$class('card-actions')
+									$elm$html$Html$Attributes$class('stats-row compact-stats')
 								]),
 							_List_fromArray(
 								[
 									A2(
-									$elm$html$Html$button,
-									_List_fromArray(
-										[
-											$elm$html$Html$Attributes$class('button button-small button-quiet'),
-											$elm$html$Html$Events$onClick(
-											$author$project$Main$DiscardCard(card.id)),
-											$elm$html$Html$Attributes$disabled(isPending),
-											$elm$html$Html$Attributes$title(
-											'Dismiss for ' + ($elm$core$String$fromInt(
-												$author$project$Main$tokensForRarity(card.rarity)) + ' tokens'))
-										]),
+									$elm$html$Html$span,
+									_List_Nil,
 									_List_fromArray(
 										[
 											$elm$html$Html$text(
-											'Dismiss +' + ($elm$core$String$fromInt(
-												$author$project$Main$tokensForRarity(card.rarity)) + ' ✧'))
+											'HP ' + $elm$core$String$fromInt(card.stats.health))
 										])),
 									A2(
-									$elm$html$Html$button,
-									_List_fromArray(
-										[
-											$elm$html$Html$Attributes$class('button button-small button-outline'),
-											$elm$html$Html$Events$onClick(
-											$author$project$Main$OfferCard(card.id)),
-											$elm$html$Html$Attributes$disabled(
-											_Utils_eq(model.connectedDevice, $elm$core$Maybe$Nothing) || (!_Utils_eq(model.pendingTradeId, $elm$core$Maybe$Nothing)))
-										]),
+									$elm$html$Html$span,
+									_List_Nil,
 									_List_fromArray(
 										[
 											$elm$html$Html$text(
-											isPending ? 'Sending...' : 'Trade')
+											'ATK ' + $elm$core$String$fromInt(card.stats.attack))
+										])),
+									A2(
+									$elm$html$Html$span,
+									_List_Nil,
+									_List_fromArray(
+										[
+											$elm$html$Html$text(
+											'DEF ' + $elm$core$String$fromInt(card.stats.defense))
 										]))
 								]))
 						]))
 				]));
 	});
+var $author$project$Main$RequestDraw = {$: 'RequestDraw'};
+var $author$project$Main$SetSortOrder = function (a) {
+	return {$: 'SetSortOrder', a: a};
+};
+var $elm$core$List$filter = F2(
+	function (isGood, list) {
+		return A3(
+			$elm$core$List$foldr,
+			F2(
+				function (x, xs) {
+					return isGood(x) ? A2($elm$core$List$cons, x, xs) : xs;
+				}),
+			_List_Nil,
+			list);
+	});
+var $elm$core$Basics$negate = function (n) {
+	return -n;
+};
+var $elm$core$List$sortBy = _List_sortBy;
+var $elm$core$Basics$composeR = F3(
+	function (f, g, x) {
+		return g(
+			f(x));
+	});
+var $author$project$Main$rarityCode = function (rarity) {
+	switch (rarity.$) {
+		case 'Common':
+			return 0;
+		case 'Uncommon':
+			return 1;
+		case 'Rare':
+			return 2;
+		case 'Epic':
+			return 3;
+		default:
+			return 4;
+	}
+};
+var $author$project$Main$visibleCards = function (model) {
+	var matching = function () {
+		var _v1 = model.rarityFilter;
+		if (_v1.$ === 'Nothing') {
+			return model.collection;
+		} else {
+			var rarity = _v1.a;
+			return A2(
+				$elm$core$List$filter,
+				function (card) {
+					return _Utils_eq(card.rarity, rarity);
+				},
+				model.collection);
+		}
+	}();
+	var _v0 = model.sortOrder;
+	switch (_v0) {
+		case 'name':
+			return A2(
+				$elm$core$List$sortBy,
+				A2(
+					$elm$core$Basics$composeR,
+					function ($) {
+						return $.name;
+					},
+					$elm$core$String$toLower),
+				matching);
+		case 'rarity':
+			return A2(
+				$elm$core$List$sortBy,
+				function (card) {
+					return $author$project$Main$rarityCode(card.rarity);
+				},
+				matching);
+		case 'power':
+			return A2(
+				$elm$core$List$sortBy,
+				function (card) {
+					return -((card.stats.health + card.stats.attack) + card.stats.defense);
+				},
+				matching);
+		default:
+			return matching;
+	}
+};
+var $elm$core$Basics$modBy = _Basics_modBy;
+var $elm$core$String$length = _String_length;
+var $elm$core$Bitwise$and = _Bitwise_and;
+var $elm$core$Bitwise$shiftRightBy = _Bitwise_shiftRightBy;
+var $elm$core$String$repeatHelp = F3(
+	function (n, chunk, result) {
+		return (n <= 0) ? result : A3(
+			$elm$core$String$repeatHelp,
+			n >> 1,
+			_Utils_ap(chunk, chunk),
+			(!(n & 1)) ? result : _Utils_ap(result, chunk));
+	});
+var $elm$core$String$repeat = F2(
+	function (n, chunk) {
+		return A3($elm$core$String$repeatHelp, n, chunk, '');
+	});
+var $elm$core$String$cons = _String_cons;
+var $elm$core$String$fromChar = function (_char) {
+	return A2($elm$core$String$cons, _char, '');
+};
+var $elm$core$String$padLeft = F3(
+	function (n, _char, string) {
+		return _Utils_ap(
+			A2(
+				$elm$core$String$repeat,
+				n - $elm$core$String$length(string),
+				$elm$core$String$fromChar(_char)),
+			string);
+	});
+var $author$project$Main$formatDuration = function (milliseconds) {
+	var totalSeconds = (milliseconds / 1000) | 0;
+	var seconds = A2($elm$core$Basics$modBy, 60, totalSeconds);
+	var minutes = A2($elm$core$Basics$modBy, 60, (totalSeconds / 60) | 0);
+	var hours = (totalSeconds / 3600) | 0;
+	return A3(
+		$elm$core$String$padLeft,
+		2,
+		_Utils_chr('0'),
+		$elm$core$String$fromInt(hours)) + (':' + (A3(
+		$elm$core$String$padLeft,
+		2,
+		_Utils_chr('0'),
+		$elm$core$String$fromInt(minutes)) + (':' + A3(
+		$elm$core$String$padLeft,
+		2,
+		_Utils_chr('0'),
+		$elm$core$String$fromInt(seconds)))));
+};
+var $author$project$Main$SetRarityFilter = function (a) {
+	return {$: 'SetRarityFilter', a: a};
+};
+var $author$project$Main$viewCardsPage = F4(
+	function (model, remaining, drawReady, timerProgress) {
+		return A2(
+			$elm$html$Html$section,
+			_List_Nil,
+			_List_fromArray(
+				[
+					A2(
+					$elm$html$Html$section,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class('welcome-panel')
+						]),
+					_List_fromArray(
+						[
+							A2(
+							$elm$html$Html$div,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('welcome-copy')
+								]),
+							_List_fromArray(
+								[
+									A2(
+									$elm$html$Html$p,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('eyebrow')
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text('YOUR OFFLINE COLLECTION')
+										])),
+									A2(
+									$elm$html$Html$h2,
+									_List_Nil,
+									_List_fromArray(
+										[
+											$elm$html$Html$text('A new legend begins with a single card.')
+										])),
+									A2(
+									$elm$html$Html$p,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('muted')
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text('Gather a pack, grow your vault, and trade with nearby players over Bluetooth.')
+										]))
+								])),
+							A2(
+							$elm$html$Html$div,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('welcome-emblem')
+								]),
+							_List_fromArray(
+								[
+									$elm$html$Html$text('ᛟ')
+								]))
+						])),
+					A2(
+					$elm$html$Html$section,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class('panel draw-panel draw-card-panel')
+						]),
+					_List_fromArray(
+						[
+							A2(
+							$elm$html$Html$div,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('panel-heading')
+								]),
+							_List_fromArray(
+								[
+									A2(
+									$elm$html$Html$div,
+									_List_Nil,
+									_List_fromArray(
+										[
+											A2(
+											$elm$html$Html$p,
+											_List_fromArray(
+												[
+													$elm$html$Html$Attributes$class('eyebrow')
+												]),
+											_List_fromArray(
+												[
+													$elm$html$Html$text('THE DAILY SUMMON')
+												])),
+											A2(
+											$elm$html$Html$h2,
+											_List_Nil,
+											_List_fromArray(
+												[
+													$elm$html$Html$text('Draw a pack')
+												]))
+										])),
+									A2(
+									$elm$html$Html$span,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('pack-count')
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text('5 CARDS')
+										]))
+								])),
+							A2(
+							$elm$html$Html$p,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('muted')
+								]),
+							_List_fromArray(
+								[
+									$elm$html$Html$text('A fresh pack is ready every hour. Cards stay in your vault until you trade or dismiss them.')
+								])),
+							A2(
+							$elm$html$Html$div,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('timer-row')
+								]),
+							_List_fromArray(
+								[
+									A2(
+									$elm$html$Html$span,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('timer-label')
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text(
+											(!remaining) ? 'NEXT PACK' : 'NEXT PACK IN')
+										])),
+									A2(
+									$elm$html$Html$span,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class(
+											(!remaining) ? 'timer-value timer-ready' : 'timer-value')
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text(
+											(!remaining) ? 'READY' : $author$project$Main$formatDuration(remaining))
+										]))
+								])),
+							A2(
+							$elm$html$Html$div,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('timer-track')
+								]),
+							_List_fromArray(
+								[
+									A2(
+									$elm$html$Html$div,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('timer-fill'),
+											A2(
+											$elm$html$Html$Attributes$style,
+											'width',
+											$elm$core$String$fromInt(timerProgress) + '%')
+										]),
+									_List_Nil)
+								])),
+							A2(
+							$elm$html$Html$div,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('draw-footer')
+								]),
+							_List_fromArray(
+								[
+									A2(
+									$elm$html$Html$button,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('button button-gold draw-button'),
+											$elm$html$Html$Events$onClick($author$project$Main$RequestDraw),
+											$elm$html$Html$Attributes$disabled(!drawReady)
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text(
+											model.drawPending ? 'Drawing pack...' : ((!remaining) ? 'Draw 5 Cards' : (drawReady ? 'Draw Early · 10 Tokens' : 'Pack Sealed')))
+										])),
+									A2(
+									$elm$html$Html$div,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('token-note')
+										]),
+									_List_fromArray(
+										[
+											A2(
+											$elm$html$Html$span,
+											_List_fromArray(
+												[
+													$elm$html$Html$Attributes$class('token-icon')
+												]),
+											_List_fromArray(
+												[
+													$elm$html$Html$text('✧')
+												])),
+											A2(
+											$elm$html$Html$span,
+											_List_Nil,
+											_List_fromArray(
+												[
+													$elm$html$Html$text(
+													$elm$core$String$fromInt(model.tokens) + ' / 10 tokens')
+												]))
+										]))
+								])),
+							A2(
+							$elm$html$Html$p,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('hint')
+								]),
+							_List_fromArray(
+								[
+									$elm$html$Html$text(
+									(remaining > 0) ? 'Spend 10 tokens to draw early. Dismissing a card earns tokens based on its rarity.' : 'Your next pack is ready. Dismiss cards for tokens when you want an early draw.')
+								]))
+						])),
+					(model.catalogError === '') ? $elm$html$Html$text('') : A2(
+					$elm$html$Html$p,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class('catalog-warning')
+						]),
+					_List_fromArray(
+						[
+							$elm$html$Html$text(model.catalogError)
+						])),
+					$elm$core$List$isEmpty(model.lastDrawn) ? $elm$html$Html$text('') : A2(
+					$elm$html$Html$section,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class('recent-draw')
+						]),
+					_List_fromArray(
+						[
+							A2(
+							$elm$html$Html$div,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('section-heading')
+								]),
+							_List_fromArray(
+								[
+									A2(
+									$elm$html$Html$div,
+									_List_Nil,
+									_List_fromArray(
+										[
+											A2(
+											$elm$html$Html$p,
+											_List_fromArray(
+												[
+													$elm$html$Html$Attributes$class('eyebrow')
+												]),
+											_List_fromArray(
+												[
+													$elm$html$Html$text('FRESH FROM THE DECK')
+												])),
+											A2(
+											$elm$html$Html$h2,
+											_List_Nil,
+											_List_fromArray(
+												[
+													$elm$html$Html$text('Your new cards')
+												]))
+										])),
+									A2(
+									$elm$html$Html$span,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('muted small')
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text(
+											$elm$core$String$fromInt(
+												$elm$core$List$length(model.lastDrawn)) + ' added to your vault')
+										]))
+								])),
+							A2(
+							$elm$html$Html$div,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('card-grid recent-grid')
+								]),
+							A2(
+								$elm$core$List$map,
+								$author$project$Main$viewCard(model),
+								model.lastDrawn))
+						])),
+					A2(
+					$elm$html$Html$section,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class('collection-section')
+						]),
+					_List_fromArray(
+						[
+							A2(
+							$elm$html$Html$div,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('section-heading')
+								]),
+							_List_fromArray(
+								[
+									A2(
+									$elm$html$Html$div,
+									_List_Nil,
+									_List_fromArray(
+										[
+											A2(
+											$elm$html$Html$p,
+											_List_fromArray(
+												[
+													$elm$html$Html$Attributes$class('eyebrow')
+												]),
+											_List_fromArray(
+												[
+													$elm$html$Html$text('YOUR KEEP')
+												])),
+											A2(
+											$elm$html$Html$h2,
+											_List_Nil,
+											_List_fromArray(
+												[
+													$elm$html$Html$text('Card collection')
+												]))
+										])),
+									A2(
+									$elm$html$Html$span,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('collection-count')
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text(
+											$elm$core$String$fromInt(
+												$elm$core$List$length(model.collection)) + ' cards')
+										]))
+								])),
+							$elm$core$List$isEmpty(model.collection) ? A2(
+							$elm$html$Html$div,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('empty-state')
+								]),
+							_List_fromArray(
+								[
+									A2(
+									$elm$html$Html$div,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('empty-mark')
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text('✧')
+										])),
+									A2(
+									$elm$html$Html$h3,
+									_List_Nil,
+									_List_fromArray(
+										[
+											$elm$html$Html$text('Your vault awaits its first legend')
+										])),
+									A2(
+									$elm$html$Html$p,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('muted')
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text('Draw your first pack to see your cards here.')
+										]))
+								])) : A2(
+							$elm$html$Html$div,
+							_List_Nil,
+							_List_fromArray(
+								[
+									A2(
+									$elm$html$Html$div,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('collection-controls')
+										]),
+									_List_fromArray(
+										[
+											A2(
+											$elm$html$Html$label,
+											_List_fromArray(
+												[
+													$elm$html$Html$Attributes$class('filter-control')
+												]),
+											_List_fromArray(
+												[
+													A2(
+													$elm$html$Html$span,
+													_List_Nil,
+													_List_fromArray(
+														[
+															$elm$html$Html$text('Rarity')
+														])),
+													A2(
+													$elm$html$Html$select,
+													_List_fromArray(
+														[
+															$elm$html$Html$Events$onInput($author$project$Main$SetRarityFilter)
+														]),
+													_List_fromArray(
+														[
+															A2(
+															$elm$html$Html$option,
+															_List_fromArray(
+																[
+																	$elm$html$Html$Attributes$value('All'),
+																	$elm$html$Html$Attributes$selected(
+																	_Utils_eq(model.rarityFilter, $elm$core$Maybe$Nothing))
+																]),
+															_List_fromArray(
+																[
+																	$elm$html$Html$text('All rarities')
+																])),
+															A2(
+															$elm$html$Html$option,
+															_List_fromArray(
+																[
+																	$elm$html$Html$Attributes$value('Common'),
+																	$elm$html$Html$Attributes$selected(
+																	_Utils_eq(
+																		model.rarityFilter,
+																		$elm$core$Maybe$Just($author$project$Main$Common)))
+																]),
+															_List_fromArray(
+																[
+																	$elm$html$Html$text('Common')
+																])),
+															A2(
+															$elm$html$Html$option,
+															_List_fromArray(
+																[
+																	$elm$html$Html$Attributes$value('Uncommon'),
+																	$elm$html$Html$Attributes$selected(
+																	_Utils_eq(
+																		model.rarityFilter,
+																		$elm$core$Maybe$Just($author$project$Main$Uncommon)))
+																]),
+															_List_fromArray(
+																[
+																	$elm$html$Html$text('Uncommon')
+																])),
+															A2(
+															$elm$html$Html$option,
+															_List_fromArray(
+																[
+																	$elm$html$Html$Attributes$value('Rare'),
+																	$elm$html$Html$Attributes$selected(
+																	_Utils_eq(
+																		model.rarityFilter,
+																		$elm$core$Maybe$Just($author$project$Main$Rare)))
+																]),
+															_List_fromArray(
+																[
+																	$elm$html$Html$text('Rare')
+																])),
+															A2(
+															$elm$html$Html$option,
+															_List_fromArray(
+																[
+																	$elm$html$Html$Attributes$value('Epic'),
+																	$elm$html$Html$Attributes$selected(
+																	_Utils_eq(
+																		model.rarityFilter,
+																		$elm$core$Maybe$Just($author$project$Main$Epic)))
+																]),
+															_List_fromArray(
+																[
+																	$elm$html$Html$text('Epic')
+																])),
+															A2(
+															$elm$html$Html$option,
+															_List_fromArray(
+																[
+																	$elm$html$Html$Attributes$value('Legendary'),
+																	$elm$html$Html$Attributes$selected(
+																	_Utils_eq(
+																		model.rarityFilter,
+																		$elm$core$Maybe$Just($author$project$Main$Legendary)))
+																]),
+															_List_fromArray(
+																[
+																	$elm$html$Html$text('Legendary')
+																]))
+														]))
+												])),
+											A2(
+											$elm$html$Html$label,
+											_List_fromArray(
+												[
+													$elm$html$Html$Attributes$class('filter-control')
+												]),
+											_List_fromArray(
+												[
+													A2(
+													$elm$html$Html$span,
+													_List_Nil,
+													_List_fromArray(
+														[
+															$elm$html$Html$text('Sort by')
+														])),
+													A2(
+													$elm$html$Html$select,
+													_List_fromArray(
+														[
+															$elm$html$Html$Events$onInput($author$project$Main$SetSortOrder)
+														]),
+													_List_fromArray(
+														[
+															A2(
+															$elm$html$Html$option,
+															_List_fromArray(
+																[
+																	$elm$html$Html$Attributes$value('newest'),
+																	$elm$html$Html$Attributes$selected(model.sortOrder === 'newest')
+																]),
+															_List_fromArray(
+																[
+																	$elm$html$Html$text('Newest')
+																])),
+															A2(
+															$elm$html$Html$option,
+															_List_fromArray(
+																[
+																	$elm$html$Html$Attributes$value('name'),
+																	$elm$html$Html$Attributes$selected(model.sortOrder === 'name')
+																]),
+															_List_fromArray(
+																[
+																	$elm$html$Html$text('Name')
+																])),
+															A2(
+															$elm$html$Html$option,
+															_List_fromArray(
+																[
+																	$elm$html$Html$Attributes$value('rarity'),
+																	$elm$html$Html$Attributes$selected(model.sortOrder === 'rarity')
+																]),
+															_List_fromArray(
+																[
+																	$elm$html$Html$text('Rarity')
+																])),
+															A2(
+															$elm$html$Html$option,
+															_List_fromArray(
+																[
+																	$elm$html$Html$Attributes$value('power'),
+																	$elm$html$Html$Attributes$selected(model.sortOrder === 'power')
+																]),
+															_List_fromArray(
+																[
+																	$elm$html$Html$text('Total stats')
+																]))
+														]))
+												])),
+											A2(
+											$elm$html$Html$span,
+											_List_fromArray(
+												[
+													$elm$html$Html$Attributes$class('muted small filter-count')
+												]),
+											_List_fromArray(
+												[
+													$elm$html$Html$text(
+													$elm$core$String$fromInt(
+														$elm$core$List$length(
+															$author$project$Main$visibleCards(model))) + ' shown')
+												]))
+										])),
+									$elm$core$List$isEmpty(
+									$author$project$Main$visibleCards(model)) ? A2(
+									$elm$html$Html$div,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('empty-state filtered-empty')
+										]),
+									_List_fromArray(
+										[
+											A2(
+											$elm$html$Html$h3,
+											_List_Nil,
+											_List_fromArray(
+												[
+													$elm$html$Html$text('No cards match these filters')
+												])),
+											A2(
+											$elm$html$Html$p,
+											_List_fromArray(
+												[
+													$elm$html$Html$Attributes$class('muted')
+												]),
+											_List_fromArray(
+												[
+													$elm$html$Html$text('Try a different rarity or sort selection.')
+												]))
+										])) : A2(
+									$elm$html$Html$div,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('card-grid')
+										]),
+									A2(
+										$elm$core$List$map,
+										$author$project$Main$viewCard(model),
+										$author$project$Main$visibleCards(model)))
+								]))
+						]))
+				]));
+	});
+var $author$project$Main$viewBattlePage = A2(
+	$elm$html$Html$section,
+	_List_fromArray(
+		[
+			$elm$html$Html$Attributes$class('page-content battle-page')
+		]),
+	_List_fromArray(
+		[
+			A2(
+			$elm$html$Html$p,
+			_List_fromArray(
+				[
+					$elm$html$Html$Attributes$class('eyebrow')
+				]),
+			_List_fromArray(
+				[
+					$elm$html$Html$text('COMING SOON')
+				])),
+			A2(
+			$elm$html$Html$h2,
+			_List_Nil,
+			_List_fromArray(
+				[
+					$elm$html$Html$text('Battle')
+				])),
+			A2(
+			$elm$html$Html$div,
+			_List_fromArray(
+				[
+					$elm$html$Html$Attributes$class('panel battle-panel')
+				]),
+			_List_fromArray(
+				[
+					A2(
+					$elm$html$Html$div,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class('battle-mark')
+						]),
+					_List_fromArray(
+						[
+							$elm$html$Html$text('⚔')
+						])),
+					A2(
+					$elm$html$Html$h3,
+					_List_Nil,
+					_List_fromArray(
+						[
+							$elm$html$Html$text('Battle mode is a work in progress')
+						])),
+					A2(
+					$elm$html$Html$p,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class('muted')
+						]),
+					_List_fromArray(
+						[
+							$elm$html$Html$text('Fair battle rules are still being designed. Your cards and stats are ready to use once the rules are settled.')
+						]))
+				]))
+		]));
 var $author$project$Main$ConnectToDevice = function (a) {
 	return {$: 'ConnectToDevice', a: a};
 };
@@ -5751,66 +6795,584 @@ var $author$project$Main$viewDevice = function (device) {
 					]))
 			]));
 };
-var $author$project$Main$RequestDraw = {$: 'RequestDraw'};
 var $author$project$Main$ScanDevices = {$: 'ScanDevices'};
-var $elm$core$Maybe$withDefault = F2(
-	function (_default, maybe) {
-		if (maybe.$ === 'Just') {
-			var value = maybe.a;
-			return value;
-		} else {
-			return _default;
-		}
-	});
-var $elm$core$Basics$modBy = _Basics_modBy;
-var $elm$core$String$length = _String_length;
-var $elm$core$Bitwise$and = _Bitwise_and;
-var $elm$core$Bitwise$shiftRightBy = _Bitwise_shiftRightBy;
-var $elm$core$String$repeatHelp = F3(
-	function (n, chunk, result) {
-		return (n <= 0) ? result : A3(
-			$elm$core$String$repeatHelp,
-			n >> 1,
-			_Utils_ap(chunk, chunk),
-			(!(n & 1)) ? result : _Utils_ap(result, chunk));
-	});
-var $elm$core$String$repeat = F2(
-	function (n, chunk) {
-		return A3($elm$core$String$repeatHelp, n, chunk, '');
-	});
-var $elm$core$String$cons = _String_cons;
-var $elm$core$String$fromChar = function (_char) {
-	return A2($elm$core$String$cons, _char, '');
-};
-var $elm$core$String$padLeft = F3(
-	function (n, _char, string) {
-		return _Utils_ap(
-			A2(
-				$elm$core$String$repeat,
-				n - $elm$core$String$length(string),
-				$elm$core$String$fromChar(_char)),
-			string);
-	});
-var $author$project$Main$formatDuration = function (milliseconds) {
-	var totalSeconds = (milliseconds / 1000) | 0;
-	var seconds = A2($elm$core$Basics$modBy, 60, totalSeconds);
-	var minutes = A2($elm$core$Basics$modBy, 60, (totalSeconds / 60) | 0);
-	var hours = (totalSeconds / 3600) | 0;
-	return A3(
-		$elm$core$String$padLeft,
-		2,
-		_Utils_chr('0'),
-		$elm$core$String$fromInt(hours)) + (':' + (A3(
-		$elm$core$String$padLeft,
-		2,
-		_Utils_chr('0'),
-		$elm$core$String$fromInt(minutes)) + (':' + A3(
-		$elm$core$String$padLeft,
-		2,
-		_Utils_chr('0'),
-		$elm$core$String$fromInt(seconds)))));
-};
 var $author$project$Main$StartAdvertising = {$: 'StartAdvertising'};
+var $author$project$Main$viewTradingPage = F2(
+	function (model, connectedName) {
+		return A2(
+			$elm$html$Html$section,
+			_List_fromArray(
+				[
+					$elm$html$Html$Attributes$class('page-content')
+				]),
+			_List_fromArray(
+				[
+					A2(
+					$elm$html$Html$div,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class('section-heading page-heading')
+						]),
+					_List_fromArray(
+						[
+							A2(
+							$elm$html$Html$div,
+							_List_Nil,
+							_List_fromArray(
+								[
+									A2(
+									$elm$html$Html$p,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('eyebrow')
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text('NEARBY PLAYERS')
+										])),
+									A2(
+									$elm$html$Html$h2,
+									_List_Nil,
+									_List_fromArray(
+										[
+											$elm$html$Html$text('Bluetooth trading')
+										])),
+									A2(
+									$elm$html$Html$p,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('muted')
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text('Connect with another player, then choose a card from your collection to send.')
+										]))
+								])),
+							A2(
+							$elm$html$Html$span,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('trade-mark')
+								]),
+							_List_fromArray(
+								[
+									$elm$html$Html$text('⌁')
+								]))
+						])),
+					A2(
+					$elm$html$Html$div,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class('panel trade-panel')
+						]),
+					_List_fromArray(
+						[
+							A2(
+							$elm$html$Html$div,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('panel-heading')
+								]),
+							_List_fromArray(
+								[
+									A2(
+									$elm$html$Html$h3,
+									_List_Nil,
+									_List_fromArray(
+										[
+											$elm$html$Html$text('Connection')
+										])),
+									A2(
+									$elm$html$Html$span,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('pack-count')
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text(
+											_Utils_eq(model.connectedDevice, $elm$core$Maybe$Nothing) ? 'NOT CONNECTED' : 'CONNECTED')
+										]))
+								])),
+							A2(
+							$elm$html$Html$div,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('connection-card')
+								]),
+							_List_fromArray(
+								[
+									A2(
+									$elm$html$Html$span,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class(
+											_Utils_eq(model.connectedDevice, $elm$core$Maybe$Nothing) ? 'connection-indicator' : 'connection-indicator connected')
+										]),
+									_List_Nil),
+									A2(
+									$elm$html$Html$div,
+									_List_Nil,
+									_List_fromArray(
+										[
+											A2(
+											$elm$html$Html$h3,
+											_List_Nil,
+											_List_fromArray(
+												[
+													$elm$html$Html$text(connectedName)
+												])),
+											A2(
+											$elm$html$Html$p,
+											_List_fromArray(
+												[
+													$elm$html$Html$Attributes$class('muted small')
+												]),
+											_List_fromArray(
+												[
+													$elm$html$Html$text(model.advertisingStatus)
+												]))
+										]))
+								])),
+							A2(
+							$elm$html$Html$div,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('trade-actions')
+								]),
+							_List_fromArray(
+								[
+									A2(
+									$elm$html$Html$button,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('button button-outline'),
+											$elm$html$Html$Events$onClick($author$project$Main$ScanDevices),
+											$elm$html$Html$Attributes$disabled(model.scanning)
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text(
+											model.scanning ? 'Searching...' : 'Find players')
+										])),
+									A2(
+									$elm$html$Html$button,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('button button-quiet'),
+											$elm$html$Html$Events$onClick($author$project$Main$StartAdvertising),
+											$elm$html$Html$Attributes$disabled(model.advertisingStatus === 'Starting broadcast...')
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text('Restart broadcast')
+										]))
+								])),
+							$elm$core$List$isEmpty(model.discoveredDevices) ? A2(
+							$elm$html$Html$p,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('hint device-hint')
+								]),
+							_List_fromArray(
+								[
+									$elm$html$Html$text('Keep Bluetooth on and find a nearby player to begin trading.')
+								])) : A2(
+							$elm$html$Html$ul,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('device-list')
+								]),
+							A2($elm$core$List$map, $author$project$Main$viewDevice, model.discoveredDevices))
+						])),
+					A2(
+					$elm$html$Html$section,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class('collection-section')
+						]),
+					_List_fromArray(
+						[
+							A2(
+							$elm$html$Html$div,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('section-heading')
+								]),
+							_List_fromArray(
+								[
+									A2(
+									$elm$html$Html$div,
+									_List_Nil,
+									_List_fromArray(
+										[
+											A2(
+											$elm$html$Html$p,
+											_List_fromArray(
+												[
+													$elm$html$Html$Attributes$class('eyebrow')
+												]),
+											_List_fromArray(
+												[
+													$elm$html$Html$text('CHOOSE A CARD')
+												])),
+											A2(
+											$elm$html$Html$h2,
+											_List_Nil,
+											_List_fromArray(
+												[
+													$elm$html$Html$text('Your collection')
+												]))
+										])),
+									A2(
+									$elm$html$Html$span,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('collection-count')
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text(
+											$elm$core$String$fromInt(
+												$elm$core$List$length(model.collection)) + ' cards')
+										]))
+								])),
+							$elm$core$List$isEmpty(model.collection) ? A2(
+							$elm$html$Html$div,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('empty-state')
+								]),
+							_List_fromArray(
+								[
+									A2(
+									$elm$html$Html$h3,
+									_List_Nil,
+									_List_fromArray(
+										[
+											$elm$html$Html$text('No cards to trade yet')
+										])),
+									A2(
+									$elm$html$Html$p,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('muted')
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text('Draw a pack from the Cards tab first.')
+										]))
+								])) : A2(
+							$elm$html$Html$div,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('card-grid')
+								]),
+							A2(
+								$elm$core$List$map,
+								$author$project$Main$viewCard(model),
+								model.collection))
+						]))
+				]));
+	});
+var $elm$core$List$head = function (list) {
+	if (list.b) {
+		var x = list.a;
+		var xs = list.b;
+		return $elm$core$Maybe$Just(x);
+	} else {
+		return $elm$core$Maybe$Nothing;
+	}
+};
+var $elm$core$Basics$neq = _Utils_notEqual;
+var $author$project$Main$viewStat = F2(
+	function (label, value) {
+		return A2(
+			$elm$html$Html$div,
+			_List_fromArray(
+				[
+					$elm$html$Html$Attributes$class('stat')
+				]),
+			_List_fromArray(
+				[
+					A2(
+					$elm$html$Html$span,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class('stat-label')
+						]),
+					_List_fromArray(
+						[
+							$elm$html$Html$text(label)
+						])),
+					A2(
+					$elm$html$Html$span,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class('stat-value')
+						]),
+					_List_fromArray(
+						[
+							$elm$html$Html$text(
+							$elm$core$String$fromInt(value))
+						]))
+				]));
+	});
+var $author$project$Main$OfferCard = function (a) {
+	return {$: 'OfferCard', a: a};
+};
+var $author$project$Main$DiscardCard = function (a) {
+	return {$: 'DiscardCard', a: a};
+};
+var $author$project$Main$tokensForRarity = function (rarity) {
+	switch (rarity.$) {
+		case 'Common':
+			return 1;
+		case 'Uncommon':
+			return 2;
+		case 'Rare':
+			return 4;
+		case 'Epic':
+			return 8;
+		default:
+			return 15;
+	}
+};
+var $author$project$Main$CloseCardDetails = {$: 'CloseCardDetails'};
+var $author$project$Main$viewCardDetails = F2(
+	function (model, card) {
+		var isPending = _Utils_eq(
+			model.pendingTradeId,
+			$elm$core$Maybe$Just(card.id));
+		return A2(
+			$elm$html$Html$div,
+			_List_fromArray(
+				[
+					$elm$html$Html$Attributes$class('card-modal-backdrop')
+				]),
+			_List_fromArray(
+				[
+					A2(
+					$elm$html$Html$section,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class(
+							'card-modal rarity-' + $elm$core$String$toLower(
+								$author$project$Main$rarityToString(card.rarity)))
+						]),
+					_List_fromArray(
+						[
+							A2(
+							$elm$html$Html$div,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('modal-heading')
+								]),
+							_List_fromArray(
+								[
+									A2(
+									$elm$html$Html$div,
+									_List_Nil,
+									_List_fromArray(
+										[
+											A2(
+											$elm$html$Html$p,
+											_List_fromArray(
+												[
+													$elm$html$Html$Attributes$class('eyebrow')
+												]),
+											_List_fromArray(
+												[
+													$elm$html$Html$text(
+													$author$project$Main$rarityToString(card.rarity) + ' CARD')
+												])),
+											A2(
+											$elm$html$Html$h2,
+											_List_Nil,
+											_List_fromArray(
+												[
+													$elm$html$Html$text(card.name)
+												]))
+										])),
+									A2(
+									$elm$html$Html$button,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('modal-close'),
+											$elm$html$Html$Events$onClick($author$project$Main$CloseCardDetails),
+											$elm$html$Html$Attributes$title('Close card details')
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text('×')
+										]))
+								])),
+							A2(
+							$elm$html$Html$div,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('modal-card-content')
+								]),
+							_List_fromArray(
+								[
+									A2(
+									$elm$html$Html$div,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('modal-art')
+										]),
+									function () {
+										var _v0 = card.artUrl;
+										if (_v0.$ === 'Just') {
+											var imageUrl = _v0.a;
+											return _List_fromArray(
+												[
+													A2(
+													$elm$html$Html$img,
+													_List_fromArray(
+														[
+															$elm$html$Html$Attributes$src(imageUrl),
+															$elm$html$Html$Attributes$alt(card.name + ' card art')
+														]),
+													_List_Nil)
+												]);
+										} else {
+											return _List_fromArray(
+												[
+													A2(
+													$elm$html$Html$span,
+													_List_fromArray(
+														[
+															$elm$html$Html$Attributes$class('card-art-sigil')
+														]),
+													_List_fromArray(
+														[
+															$elm$html$Html$text('✦')
+														])),
+													A2(
+													$elm$html$Html$span,
+													_List_fromArray(
+														[
+															$elm$html$Html$Attributes$class('art-caption')
+														]),
+													_List_fromArray(
+														[
+															$elm$html$Html$text(
+															$author$project$Main$rarityToString(card.rarity))
+														]))
+												]);
+										}
+									}()),
+									A2(
+									$elm$html$Html$div,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('modal-card-details')
+										]),
+									_List_fromArray(
+										[
+											A2(
+											$elm$html$Html$p,
+											_List_fromArray(
+												[
+													$elm$html$Html$Attributes$class('muted')
+												]),
+											_List_fromArray(
+												[
+													$elm$html$Html$text('Card stats')
+												])),
+											A2(
+											$elm$html$Html$div,
+											_List_fromArray(
+												[
+													$elm$html$Html$Attributes$class('stats-row modal-stats')
+												]),
+											_List_fromArray(
+												[
+													A2($author$project$Main$viewStat, 'HEALTH', card.stats.health),
+													A2($author$project$Main$viewStat, 'ATTACK', card.stats.attack),
+													A2($author$project$Main$viewStat, 'DEFENSE', card.stats.defense)
+												])),
+											A2(
+											$elm$html$Html$p,
+											_List_fromArray(
+												[
+													$elm$html$Html$Attributes$class('muted small')
+												]),
+											_List_fromArray(
+												[
+													$elm$html$Html$text(
+													'Dismiss value: ' + ($elm$core$String$fromInt(
+														$author$project$Main$tokensForRarity(card.rarity)) + ' tokens'))
+												])),
+											A2(
+											$elm$html$Html$div,
+											_List_fromArray(
+												[
+													$elm$html$Html$Attributes$class('modal-actions')
+												]),
+											_List_fromArray(
+												[
+													A2(
+													$elm$html$Html$button,
+													_List_fromArray(
+														[
+															$elm$html$Html$Attributes$class('button button-quiet'),
+															$elm$html$Html$Events$onClick(
+															$author$project$Main$DiscardCard(card.id)),
+															$elm$html$Html$Attributes$disabled(isPending),
+															$elm$html$Html$Attributes$title(
+															'Dismiss for ' + ($elm$core$String$fromInt(
+																$author$project$Main$tokensForRarity(card.rarity)) + ' tokens'))
+														]),
+													_List_fromArray(
+														[
+															$elm$html$Html$text(
+															'Dismiss +' + ($elm$core$String$fromInt(
+																$author$project$Main$tokensForRarity(card.rarity)) + ' ✧'))
+														])),
+													A2(
+													$elm$html$Html$button,
+													_List_fromArray(
+														[
+															$elm$html$Html$Attributes$class('button button-outline'),
+															$elm$html$Html$Events$onClick(
+															$author$project$Main$OfferCard(card.id)),
+															$elm$html$Html$Attributes$disabled(
+															_Utils_eq(model.connectedDevice, $elm$core$Maybe$Nothing) || (!_Utils_eq(model.pendingTradeId, $elm$core$Maybe$Nothing)))
+														]),
+													_List_fromArray(
+														[
+															$elm$html$Html$text(
+															isPending ? 'Sending...' : 'Trade')
+														]))
+												]))
+										]))
+								]))
+						]))
+				]));
+	});
+var $author$project$Main$viewSelectedCard = function (model) {
+	var _v0 = model.selectedCardId;
+	if (_v0.$ === 'Nothing') {
+		return $elm$html$Html$text('');
+	} else {
+		var selectedId = _v0.a;
+		return A2(
+			$elm$core$Maybe$withDefault,
+			$elm$html$Html$text(''),
+			A2(
+				$elm$core$Maybe$map,
+				$author$project$Main$viewCardDetails(model),
+				$elm$core$List$head(
+					A2(
+						$elm$core$List$filter,
+						function (card) {
+							return _Utils_eq(card.id, selectedId);
+						},
+						model.collection))));
+	}
+};
 var $author$project$Main$view = function (model) {
 	var connectedName = A2(
 		$elm$core$Maybe$withDefault,
@@ -5824,6 +7386,17 @@ var $author$project$Main$view = function (model) {
 	var remaining = $author$project$Main$remainingCooldownMs(model);
 	var timerProgress = (!remaining) ? 100 : (100 - (((remaining * 100) / $author$project$Main$drawCooldownMs) | 0));
 	var drawReady = $author$project$Main$canDraw(model);
+	var page = function () {
+		var _v0 = model.activeTab;
+		switch (_v0.$) {
+			case 'CardsTab':
+				return A4($author$project$Main$viewCardsPage, model, remaining, drawReady, timerProgress);
+			case 'TradingTab':
+				return A2($author$project$Main$viewTradingPage, model, connectedName);
+			default:
+				return $author$project$Main$viewBattlePage;
+		}
+	}();
 	return A2(
 		$elm$html$Html$div,
 		_List_fromArray(
@@ -5915,585 +7488,10 @@ var $author$project$Main$view = function (model) {
 					]),
 				_List_fromArray(
 					[
-						A2(
-						$elm$html$Html$section,
-						_List_fromArray(
-							[
-								$elm$html$Html$Attributes$class('welcome-panel')
-							]),
-						_List_fromArray(
-							[
-								A2(
-								$elm$html$Html$div,
-								_List_fromArray(
-									[
-										$elm$html$Html$Attributes$class('welcome-copy')
-									]),
-								_List_fromArray(
-									[
-										A2(
-										$elm$html$Html$p,
-										_List_fromArray(
-											[
-												$elm$html$Html$Attributes$class('eyebrow')
-											]),
-										_List_fromArray(
-											[
-												$elm$html$Html$text('YOUR OFFLINE COLLECTION')
-											])),
-										A2(
-										$elm$html$Html$h2,
-										_List_Nil,
-										_List_fromArray(
-											[
-												$elm$html$Html$text('A new legend begins with a single card.')
-											])),
-										A2(
-										$elm$html$Html$p,
-										_List_fromArray(
-											[
-												$elm$html$Html$Attributes$class('muted')
-											]),
-										_List_fromArray(
-											[
-												$elm$html$Html$text('Gather a pack, grow your vault, and trade with nearby players over Bluetooth.')
-											]))
-									])),
-								A2(
-								$elm$html$Html$div,
-								_List_fromArray(
-									[
-										$elm$html$Html$Attributes$class('welcome-emblem')
-									]),
-								_List_fromArray(
-									[
-										$elm$html$Html$text('ᛟ')
-									]))
-							])),
-						A2(
-						$elm$html$Html$section,
-						_List_fromArray(
-							[
-								$elm$html$Html$Attributes$class('dashboard-grid')
-							]),
-						_List_fromArray(
-							[
-								A2(
-								$elm$html$Html$div,
-								_List_fromArray(
-									[
-										$elm$html$Html$Attributes$class('panel draw-panel')
-									]),
-								_List_fromArray(
-									[
-										A2(
-										$elm$html$Html$div,
-										_List_fromArray(
-											[
-												$elm$html$Html$Attributes$class('panel-heading')
-											]),
-										_List_fromArray(
-											[
-												A2(
-												$elm$html$Html$div,
-												_List_Nil,
-												_List_fromArray(
-													[
-														A2(
-														$elm$html$Html$p,
-														_List_fromArray(
-															[
-																$elm$html$Html$Attributes$class('eyebrow')
-															]),
-														_List_fromArray(
-															[
-																$elm$html$Html$text('THE DAILY SUMMON')
-															])),
-														A2(
-														$elm$html$Html$h2,
-														_List_Nil,
-														_List_fromArray(
-															[
-																$elm$html$Html$text('Draw a pack')
-															]))
-													])),
-												A2(
-												$elm$html$Html$span,
-												_List_fromArray(
-													[
-														$elm$html$Html$Attributes$class('pack-count')
-													]),
-												_List_fromArray(
-													[
-														$elm$html$Html$text('5 CARDS')
-													]))
-											])),
-										A2(
-										$elm$html$Html$p,
-										_List_fromArray(
-											[
-												$elm$html$Html$Attributes$class('muted')
-											]),
-										_List_fromArray(
-											[
-												$elm$html$Html$text('A fresh pack is ready every hour. Cards stay in your vault until you trade or dismiss them.')
-											])),
-										A2(
-										$elm$html$Html$div,
-										_List_fromArray(
-											[
-												$elm$html$Html$Attributes$class('timer-row')
-											]),
-										_List_fromArray(
-											[
-												A2(
-												$elm$html$Html$span,
-												_List_fromArray(
-													[
-														$elm$html$Html$Attributes$class('timer-label')
-													]),
-												_List_fromArray(
-													[
-														$elm$html$Html$text(
-														(!remaining) ? 'NEXT PACK' : 'NEXT PACK IN')
-													])),
-												A2(
-												$elm$html$Html$span,
-												_List_fromArray(
-													[
-														$elm$html$Html$Attributes$class(
-														(!remaining) ? 'timer-value timer-ready' : 'timer-value')
-													]),
-												_List_fromArray(
-													[
-														$elm$html$Html$text(
-														(!remaining) ? 'READY' : $author$project$Main$formatDuration(remaining))
-													]))
-											])),
-										A2(
-										$elm$html$Html$div,
-										_List_fromArray(
-											[
-												$elm$html$Html$Attributes$class('timer-track')
-											]),
-										_List_fromArray(
-											[
-												A2(
-												$elm$html$Html$div,
-												_List_fromArray(
-													[
-														$elm$html$Html$Attributes$class('timer-fill'),
-														A2(
-														$elm$html$Html$Attributes$style,
-														'width',
-														$elm$core$String$fromInt(timerProgress) + '%')
-													]),
-												_List_Nil)
-											])),
-										A2(
-										$elm$html$Html$div,
-										_List_fromArray(
-											[
-												$elm$html$Html$Attributes$class('draw-footer')
-											]),
-										_List_fromArray(
-											[
-												A2(
-												$elm$html$Html$button,
-												_List_fromArray(
-													[
-														$elm$html$Html$Attributes$class('button button-gold draw-button'),
-														$elm$html$Html$Events$onClick($author$project$Main$RequestDraw),
-														$elm$html$Html$Attributes$disabled(!drawReady)
-													]),
-												_List_fromArray(
-													[
-														$elm$html$Html$text(
-														(!remaining) ? 'Draw 5 Cards' : (drawReady ? 'Draw Early · 10 Tokens' : 'Pack Sealed'))
-													])),
-												A2(
-												$elm$html$Html$div,
-												_List_fromArray(
-													[
-														$elm$html$Html$Attributes$class('token-note')
-													]),
-												_List_fromArray(
-													[
-														A2(
-														$elm$html$Html$span,
-														_List_fromArray(
-															[
-																$elm$html$Html$Attributes$class('token-icon')
-															]),
-														_List_fromArray(
-															[
-																$elm$html$Html$text('✧')
-															])),
-														A2(
-														$elm$html$Html$span,
-														_List_Nil,
-														_List_fromArray(
-															[
-																$elm$html$Html$text(
-																$elm$core$String$fromInt(model.tokens) + ' / 10 tokens')
-															]))
-													]))
-											])),
-										A2(
-										$elm$html$Html$p,
-										_List_fromArray(
-											[
-												$elm$html$Html$Attributes$class('hint')
-											]),
-										_List_fromArray(
-											[
-												$elm$html$Html$text(
-												(remaining > 0) ? 'Spend 10 tokens to draw early. Dismissing a card earns tokens based on its rarity.' : 'Your next pack is ready. Dismiss cards for tokens when you want an early draw.')
-											]))
-									])),
-								A2(
-								$elm$html$Html$div,
-								_List_fromArray(
-									[
-										$elm$html$Html$Attributes$class('panel trade-panel')
-									]),
-								_List_fromArray(
-									[
-										A2(
-										$elm$html$Html$div,
-										_List_fromArray(
-											[
-												$elm$html$Html$Attributes$class('panel-heading')
-											]),
-										_List_fromArray(
-											[
-												A2(
-												$elm$html$Html$div,
-												_List_Nil,
-												_List_fromArray(
-													[
-														A2(
-														$elm$html$Html$p,
-														_List_fromArray(
-															[
-																$elm$html$Html$Attributes$class('eyebrow')
-															]),
-														_List_fromArray(
-															[
-																$elm$html$Html$text('NEARBY PLAYERS')
-															])),
-														A2(
-														$elm$html$Html$h2,
-														_List_Nil,
-														_List_fromArray(
-															[
-																$elm$html$Html$text('Bluetooth trade')
-															]))
-													])),
-												A2(
-												$elm$html$Html$span,
-												_List_fromArray(
-													[
-														$elm$html$Html$Attributes$class('trade-mark')
-													]),
-												_List_fromArray(
-													[
-														$elm$html$Html$text('⌁')
-													]))
-											])),
-										A2(
-										$elm$html$Html$div,
-										_List_fromArray(
-											[
-												$elm$html$Html$Attributes$class('connection-card')
-											]),
-										_List_fromArray(
-											[
-												A2(
-												$elm$html$Html$span,
-												_List_fromArray(
-													[
-														$elm$html$Html$Attributes$class(
-														_Utils_eq(model.connectedDevice, $elm$core$Maybe$Nothing) ? 'connection-indicator' : 'connection-indicator connected')
-													]),
-												_List_Nil),
-												A2(
-												$elm$html$Html$div,
-												_List_Nil,
-												_List_fromArray(
-													[
-														A2(
-														$elm$html$Html$h3,
-														_List_Nil,
-														_List_fromArray(
-															[
-																$elm$html$Html$text(connectedName)
-															])),
-														A2(
-														$elm$html$Html$p,
-														_List_fromArray(
-															[
-																$elm$html$Html$Attributes$class('muted small')
-															]),
-														_List_fromArray(
-															[
-																$elm$html$Html$text(model.advertisingStatus)
-															]))
-													]))
-											])),
-										A2(
-										$elm$html$Html$div,
-										_List_fromArray(
-											[
-												$elm$html$Html$Attributes$class('trade-actions')
-											]),
-										_List_fromArray(
-											[
-												A2(
-												$elm$html$Html$button,
-												_List_fromArray(
-													[
-														$elm$html$Html$Attributes$class('button button-outline'),
-														$elm$html$Html$Events$onClick($author$project$Main$ScanDevices),
-														$elm$html$Html$Attributes$disabled(model.scanning)
-													]),
-												_List_fromArray(
-													[
-														$elm$html$Html$text(
-														model.scanning ? 'Searching...' : 'Find players')
-													])),
-												A2(
-												$elm$html$Html$button,
-												_List_fromArray(
-													[
-														$elm$html$Html$Attributes$class('button button-quiet'),
-														$elm$html$Html$Events$onClick($author$project$Main$StartAdvertising),
-														$elm$html$Html$Attributes$disabled(model.advertisingStatus === 'Starting broadcast...')
-													]),
-												_List_fromArray(
-													[
-														$elm$html$Html$text('Restart broadcast')
-													]))
-											])),
-										$elm$core$List$isEmpty(model.discoveredDevices) ? A2(
-										$elm$html$Html$p,
-										_List_fromArray(
-											[
-												$elm$html$Html$Attributes$class('hint device-hint')
-											]),
-										_List_fromArray(
-											[
-												$elm$html$Html$text('Keep Bluetooth on and find a nearby player to begin trading.')
-											])) : A2(
-										$elm$html$Html$ul,
-										_List_fromArray(
-											[
-												$elm$html$Html$Attributes$class('device-list')
-											]),
-										A2($elm$core$List$map, $author$project$Main$viewDevice, model.discoveredDevices))
-									]))
-							])),
-						$elm$core$List$isEmpty(model.lastDrawn) ? $elm$html$Html$text('') : A2(
-						$elm$html$Html$section,
-						_List_fromArray(
-							[
-								$elm$html$Html$Attributes$class('recent-draw')
-							]),
-						_List_fromArray(
-							[
-								A2(
-								$elm$html$Html$div,
-								_List_fromArray(
-									[
-										$elm$html$Html$Attributes$class('section-heading')
-									]),
-								_List_fromArray(
-									[
-										A2(
-										$elm$html$Html$div,
-										_List_Nil,
-										_List_fromArray(
-											[
-												A2(
-												$elm$html$Html$p,
-												_List_fromArray(
-													[
-														$elm$html$Html$Attributes$class('eyebrow')
-													]),
-												_List_fromArray(
-													[
-														$elm$html$Html$text('FRESH FROM THE DECK')
-													])),
-												A2(
-												$elm$html$Html$h2,
-												_List_Nil,
-												_List_fromArray(
-													[
-														$elm$html$Html$text('Your new cards')
-													]))
-											])),
-										A2(
-										$elm$html$Html$span,
-										_List_fromArray(
-											[
-												$elm$html$Html$Attributes$class('muted small')
-											]),
-										_List_fromArray(
-											[
-												$elm$html$Html$text(
-												$elm$core$String$fromInt(
-													$elm$core$List$length(model.lastDrawn)) + ' added to your vault')
-											]))
-									])),
-								A2(
-								$elm$html$Html$div,
-								_List_fromArray(
-									[
-										$elm$html$Html$Attributes$class('card-grid recent-grid')
-									]),
-								A2(
-									$elm$core$List$map,
-									$author$project$Main$viewCard(model),
-									model.lastDrawn))
-							])),
-						A2(
-						$elm$html$Html$section,
-						_List_fromArray(
-							[
-								$elm$html$Html$Attributes$class('collection-section')
-							]),
-						_List_fromArray(
-							[
-								A2(
-								$elm$html$Html$div,
-								_List_fromArray(
-									[
-										$elm$html$Html$Attributes$class('section-heading')
-									]),
-								_List_fromArray(
-									[
-										A2(
-										$elm$html$Html$div,
-										_List_Nil,
-										_List_fromArray(
-											[
-												A2(
-												$elm$html$Html$p,
-												_List_fromArray(
-													[
-														$elm$html$Html$Attributes$class('eyebrow')
-													]),
-												_List_fromArray(
-													[
-														$elm$html$Html$text('YOUR KEEP')
-													])),
-												A2(
-												$elm$html$Html$h2,
-												_List_Nil,
-												_List_fromArray(
-													[
-														$elm$html$Html$text('Card collection')
-													]))
-											])),
-										A2(
-										$elm$html$Html$span,
-										_List_fromArray(
-											[
-												$elm$html$Html$Attributes$class('collection-count')
-											]),
-										_List_fromArray(
-											[
-												$elm$html$Html$text(
-												$elm$core$String$fromInt(
-													$elm$core$List$length(model.collection)) + ' cards')
-											]))
-									])),
-								$elm$core$List$isEmpty(model.collection) ? A2(
-								$elm$html$Html$div,
-								_List_fromArray(
-									[
-										$elm$html$Html$Attributes$class('empty-state')
-									]),
-								_List_fromArray(
-									[
-										A2(
-										$elm$html$Html$div,
-										_List_fromArray(
-											[
-												$elm$html$Html$Attributes$class('empty-mark')
-											]),
-										_List_fromArray(
-											[
-												$elm$html$Html$text('✧')
-											])),
-										A2(
-										$elm$html$Html$h3,
-										_List_Nil,
-										_List_fromArray(
-											[
-												$elm$html$Html$text('Your vault awaits its first legend')
-											])),
-										A2(
-										$elm$html$Html$p,
-										_List_fromArray(
-											[
-												$elm$html$Html$Attributes$class('muted')
-											]),
-										_List_fromArray(
-											[
-												$elm$html$Html$text('Draw your first pack to see your cards here.')
-											]))
-									])) : A2(
-								$elm$html$Html$div,
-								_List_fromArray(
-									[
-										$elm$html$Html$Attributes$class('card-grid')
-									]),
-								A2(
-									$elm$core$List$map,
-									$author$project$Main$viewCard(model),
-									model.collection))
-							])),
-						$elm$core$List$isEmpty(model.log) ? $elm$html$Html$text('') : A2(
-						$elm$html$Html$section,
-						_List_fromArray(
-							[
-								$elm$html$Html$Attributes$class('activity-section')
-							]),
-						_List_fromArray(
-							[
-								A2(
-								$elm$html$Html$p,
-								_List_fromArray(
-									[
-										$elm$html$Html$Attributes$class('eyebrow')
-									]),
-								_List_fromArray(
-									[
-										$elm$html$Html$text('RECENT CHRONICLE')
-									])),
-								A2(
-								$elm$html$Html$ul,
-								_List_fromArray(
-									[
-										$elm$html$Html$Attributes$class('activity-list')
-									]),
-								A2(
-									$elm$core$List$take,
-									4,
-									A2(
-										$elm$core$List$map,
-										function (entry) {
-											return A2(
-												$elm$html$Html$li,
-												_List_Nil,
-												_List_fromArray(
-													[
-														$elm$html$Html$text(entry)
-													]));
-										},
-										model.log)))
-							]))
+						$author$project$Main$viewTabs(model.activeTab),
+						page,
+						$author$project$Main$viewActivity(model.log),
+						$author$project$Main$viewSelectedCard(model)
 					])),
 				A2(
 				$elm$html$Html$footer,
@@ -6529,15 +7527,6 @@ var $elm$core$List$any = F2(
 			}
 		}
 	});
-var $elm$core$List$head = function (list) {
-	if (list.b) {
-		var x = list.a;
-		var xs = list.b;
-		return $elm$core$Maybe$Just(x);
-	} else {
-		return $elm$core$Maybe$Nothing;
-	}
-};
 var $elm$random$Random$listHelp = F4(
 	function (revList, n, gen, seed) {
 		listHelp:
@@ -6576,25 +7565,9 @@ var $author$project$Main$Device = F2(
 	function (id, name) {
 		return {id: id, name: name};
 	});
-var $elm$core$List$filter = F2(
-	function (isGood, list) {
-		return A3(
-			$elm$core$List$foldr,
-			F2(
-				function (x, xs) {
-					return isGood(x) ? A2($elm$core$List$cons, x, xs) : xs;
-				}),
-			_List_Nil,
-			list);
-	});
 var $author$project$Main$GotCards = function (a) {
 	return {$: 'GotCards', a: a};
 };
-var $elm$core$Basics$composeR = F3(
-	function (f, g, x) {
-		return g(
-			f(x));
-	});
 var $elm$random$Random$map = F2(
 	function (func, _v0) {
 		var genA = _v0.a;
@@ -6771,24 +7744,11 @@ var $author$project$Main$scanDevices = _Platform_outgoingPort(
 		return $elm$json$Json$Encode$null;
 	});
 var $author$project$Main$cardsPerDraw = 5;
-var $elm$random$Random$andThen = F2(
-	function (callback, _v0) {
-		var genA = _v0.a;
-		return $elm$random$Random$Generator(
-			function (seed) {
-				var _v1 = genA(seed);
-				var result = _v1.a;
-				var newSeed = _v1.b;
-				var _v2 = callback(result);
-				var genB = _v2.a;
-				return genB(newSeed);
-			});
-	});
-var $elm$random$Random$addOne = function (value) {
-	return _Utils_Tuple2(1, value);
-};
-var $elm$core$Basics$negate = function (n) {
-	return -n;
+var $elm$random$Random$constant = function (value) {
+	return $elm$random$Random$Generator(
+		function (seed) {
+			return _Utils_Tuple2(value, seed);
+		});
 };
 var $elm$core$Basics$abs = function (n) {
 	return (n < 0) ? (-n) : n;
@@ -6859,71 +7819,6 @@ var $elm$random$Random$weighted = F2(
 			A2($elm$random$Random$getByWeight, first, others),
 			A2($elm$random$Random$float, 0, total));
 	});
-var $elm$random$Random$uniform = F2(
-	function (value, valueList) {
-		return A2(
-			$elm$random$Random$weighted,
-			$elm$random$Random$addOne(value),
-			A2($elm$core$List$map, $elm$random$Random$addOne, valueList));
-	});
-var $elm$random$Random$constant = function (value) {
-	return $elm$random$Random$Generator(
-		function (seed) {
-			return _Utils_Tuple2(value, seed);
-		});
-};
-var $author$project$Main$cardPool = _List_fromArray(
-	[
-		_Utils_Tuple3(
-		'Ember Whelp',
-		$author$project$Main$Common,
-		A3($author$project$Main$Stats, 20, 5, 3)),
-		_Utils_Tuple3(
-		'River Sprite',
-		$author$project$Main$Common,
-		A3($author$project$Main$Stats, 18, 4, 4)),
-		_Utils_Tuple3(
-		'Stone Guard',
-		$author$project$Main$Uncommon,
-		A3($author$project$Main$Stats, 30, 6, 8)),
-		_Utils_Tuple3(
-		'Wind Dancer',
-		$author$project$Main$Uncommon,
-		A3($author$project$Main$Stats, 22, 8, 5)),
-		_Utils_Tuple3(
-		'Frost Warden',
-		$author$project$Main$Rare,
-		A3($author$project$Main$Stats, 40, 12, 10)),
-		_Utils_Tuple3(
-		'Shadow Blade',
-		$author$project$Main$Rare,
-		A3($author$project$Main$Stats, 35, 15, 7)),
-		_Utils_Tuple3(
-		'Storm Titan',
-		$author$project$Main$Epic,
-		A3($author$project$Main$Stats, 55, 20, 15)),
-		_Utils_Tuple3(
-		'Void Reaper',
-		$author$project$Main$Epic,
-		A3($author$project$Main$Stats, 50, 25, 12)),
-		_Utils_Tuple3(
-		'Celestial Dragon',
-		$author$project$Main$Legendary,
-		A3($author$project$Main$Stats, 80, 35, 25)),
-		_Utils_Tuple3(
-		'Eternal Phoenix',
-		$author$project$Main$Legendary,
-		A3($author$project$Main$Stats, 75, 40, 20))
-	]);
-var $author$project$Main$poolForRarity = function (rarity) {
-	return A2(
-		$elm$core$List$filter,
-		function (_v0) {
-			var cardRarity = _v0.b;
-			return _Utils_eq(cardRarity, rarity);
-		},
-		$author$project$Main$cardPool);
-};
 var $author$project$Main$rarityWeight = function (rarity) {
 	switch (rarity.$) {
 		case 'Common':
@@ -6938,43 +7833,48 @@ var $author$project$Main$rarityWeight = function (rarity) {
 			return 2;
 	}
 };
-var $author$project$Main$rarityGenerator = A2(
-	$elm$random$Random$weighted,
-	_Utils_Tuple2(
-		$author$project$Main$rarityWeight($author$project$Main$Common),
-		$author$project$Main$Common),
-	_List_fromArray(
-		[
-			_Utils_Tuple2(
-			$author$project$Main$rarityWeight($author$project$Main$Uncommon),
-			$author$project$Main$Uncommon),
-			_Utils_Tuple2(
-			$author$project$Main$rarityWeight($author$project$Main$Rare),
-			$author$project$Main$Rare),
-			_Utils_Tuple2(
-			$author$project$Main$rarityWeight($author$project$Main$Epic),
-			$author$project$Main$Epic),
-			_Utils_Tuple2(
-			$author$project$Main$rarityWeight($author$project$Main$Legendary),
-			$author$project$Main$Legendary)
-		]));
-var $author$project$Main$cardGenerator = A2(
-	$elm$random$Random$andThen,
-	function (rarity) {
-		var _v0 = $author$project$Main$poolForRarity(rarity);
-		if (!_v0.b) {
-			return $elm$random$Random$constant(
-				_Utils_Tuple3(
+var $author$project$Main$cardGenerator = function (catalog) {
+	if (!catalog.b) {
+		return $elm$random$Random$constant(
+			A2(
+				$elm$core$Maybe$withDefault,
+				A4(
+					$author$project$Main$CardTemplate,
 					'Unknown',
 					$author$project$Main$Common,
-					A3($author$project$Main$Stats, 1, 1, 1)));
-		} else {
-			var first = _v0.a;
-			var rest = _v0.b;
-			return A2($elm$random$Random$uniform, first, rest);
-		}
-	},
-	$author$project$Main$rarityGenerator);
+					A3($author$project$Main$Stats, 1, 1, 1),
+					$elm$core$Maybe$Nothing),
+				$elm$core$List$head($author$project$Main$cardPool)));
+	} else {
+		var first = catalog.a;
+		var rest = catalog.b;
+		var templateWeight = function (template) {
+			return $author$project$Main$rarityWeight(template.rarity) / A2(
+				$elm$core$Basics$max,
+				1,
+				$elm$core$List$length(
+					A2(
+						$elm$core$List$filter,
+						function (candidate) {
+							return _Utils_eq(candidate.rarity, template.rarity);
+						},
+						catalog)));
+		};
+		return A2(
+			$elm$random$Random$weighted,
+			_Utils_Tuple2(
+				templateWeight(first),
+				first),
+			A2(
+				$elm$core$List$map,
+				function (template) {
+					return _Utils_Tuple2(
+						templateWeight(template),
+						template);
+				},
+				rest));
+	}
+};
 var $author$project$Main$connectDevice = _Platform_outgoingPort('connectDevice', $elm$json$Json$Encode$string);
 var $author$project$Main$deviceDecoder = A3(
 	$elm$json$Json$Decode$map2,
@@ -6982,20 +7882,6 @@ var $author$project$Main$deviceDecoder = A3(
 	A2($elm$json$Json$Decode$field, 'id', $elm$json$Json$Decode$string),
 	A2($elm$json$Json$Decode$field, 'name', $elm$json$Json$Decode$string));
 var $author$project$Main$sendTradeData = _Platform_outgoingPort('sendTradeData', $elm$core$Basics$identity);
-var $author$project$Main$rarityCode = function (rarity) {
-	switch (rarity.$) {
-		case 'Common':
-			return 0;
-		case 'Uncommon':
-			return 1;
-		case 'Rare':
-			return 2;
-		case 'Epic':
-			return 3;
-		default:
-			return 4;
-	}
-};
 var $author$project$Main$encodeTradeCard = function (card) {
 	return $elm$json$Json$Encode$object(
 		_List_fromArray(
@@ -7018,10 +7904,15 @@ var $author$project$Main$encodeTradeCard = function (card) {
 				$elm$json$Json$Encode$int(card.stats.attack)),
 				_Utils_Tuple2(
 				'd',
-				$elm$json$Json$Encode$int(card.stats.defense))
+				$elm$json$Json$Encode$int(card.stats.defense)),
+				_Utils_Tuple2(
+				'u',
+				A2(
+					$elm$core$Maybe$withDefault,
+					$elm$json$Json$Encode$null,
+					A2($elm$core$Maybe$map, $elm$json$Json$Encode$string, card.artUrl)))
 			]));
 };
-var $elm$json$Json$Decode$map4 = _Json_map4;
 var $author$project$Main$rarityFromCode = function (code) {
 	switch (code) {
 		case 1:
@@ -7036,12 +7927,9 @@ var $author$project$Main$rarityFromCode = function (code) {
 			return $author$project$Main$Common;
 	}
 };
-var $author$project$Main$tradeCardDecoder = A5(
-	$elm$json$Json$Decode$map4,
-	F4(
-		function (id, name, rarity, stats) {
-			return A5($author$project$Main$Card, id, name, rarity, stats, $elm$core$Maybe$Nothing);
-		}),
+var $author$project$Main$tradeCardDecoder = A6(
+	$elm$json$Json$Decode$map5,
+	$author$project$Main$Card,
 	A2($elm$json$Json$Decode$field, 'i', $elm$json$Json$Decode$string),
 	A2($elm$json$Json$Decode$field, 'n', $elm$json$Json$Decode$string),
 	A2(
@@ -7053,7 +7941,16 @@ var $author$project$Main$tradeCardDecoder = A5(
 		$author$project$Main$Stats,
 		A2($elm$json$Json$Decode$field, 'h', $elm$json$Json$Decode$int),
 		A2($elm$json$Json$Decode$field, 'a', $elm$json$Json$Decode$int),
-		A2($elm$json$Json$Decode$field, 'd', $elm$json$Json$Decode$int)));
+		A2($elm$json$Json$Decode$field, 'd', $elm$json$Json$Decode$int)),
+	$elm$json$Json$Decode$oneOf(
+		_List_fromArray(
+			[
+				A2(
+				$elm$json$Json$Decode$field,
+				'u',
+				$elm$json$Json$Decode$nullable($elm$json$Json$Decode$string)),
+				$elm$json$Json$Decode$succeed($elm$core$Maybe$Nothing)
+			])));
 var $elm$json$Json$Decode$bool = _Json_decodeBool;
 var $author$project$Main$ConnectionUpdate = F4(
 	function (deviceId, name, connected, status) {
@@ -7080,27 +7977,29 @@ var $author$project$Main$update = F2(
 		switch (msg.$) {
 			case 'RequestDraw':
 				return $author$project$Main$canDraw(model) ? _Utils_Tuple2(
-					model,
+					_Utils_update(
+						model,
+						{drawPending: true}),
 					A2(
 						$elm$random$Random$generate,
 						$author$project$Main$GotCards,
-						A2($elm$random$Random$list, $author$project$Main$cardsPerDraw, $author$project$Main$cardGenerator))) : _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+						A2(
+							$elm$random$Random$list,
+							$author$project$Main$cardsPerDraw,
+							$author$project$Main$cardGenerator(model.cardCatalog)))) : _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
 			case 'GotCards':
 				var generated = msg.a;
 				var usedToken = $author$project$Main$remainingCooldownMs(model) > 0;
 				var cards = A2(
 					$elm$core$List$indexedMap,
 					F2(
-						function (index, _v1) {
-							var name = _v1.a;
-							var rarity = _v1.b;
-							var stats = _v1.c;
+						function (index, template) {
 							return {
 								id: 'card-' + ($elm$core$String$fromInt(model.currentTime) + ('-' + $elm$core$String$fromInt(model.nextCardId + index))),
-								name: name,
-								stats: stats,
-								artUrl: $elm$core$Maybe$Nothing,
-								rarity: rarity
+								name: template.name,
+								stats: template.stats,
+								artUrl: template.artUrl,
+								rarity: template.rarity
 							};
 						}),
 					generated);
@@ -7111,6 +8010,7 @@ var $author$project$Main$update = F2(
 						lastDrawn: cards,
 						collection: _Utils_ap(cards, model.collection),
 						nextCardId: model.nextCardId + $elm$core$List$length(cards),
+						drawPending: false,
 						lastDrawTime: model.currentTime
 					});
 				return _Utils_Tuple2(
@@ -7153,7 +8053,10 @@ var $author$project$Main$update = F2(
 							function (card) {
 								return !_Utils_eq(card.id, cardId);
 							},
-							model.collection)
+							model.collection),
+						selectedCardId: _Utils_eq(
+							model.selectedCardId,
+							$elm$core$Maybe$Just(cardId)) ? $elm$core$Maybe$Nothing : model.selectedCardId
 					});
 				return _Utils_Tuple2(
 					newModel,
@@ -7188,12 +8091,12 @@ var $author$project$Main$update = F2(
 					$author$project$Main$scanDevices(_Utils_Tuple0));
 			case 'ScanUpdated':
 				var value = msg.a;
-				var _v2 = A2(
+				var _v1 = A2(
 					$elm$json$Json$Decode$decodeValue,
 					A2($elm$json$Json$Decode$field, 'status', $elm$json$Json$Decode$string),
 					value);
-				if (_v2.$ === 'Ok') {
-					var status = _v2.a;
+				if (_v1.$ === 'Ok') {
+					var status = _v1.a;
 					return _Utils_Tuple2(
 						_Utils_update(
 							model,
@@ -7211,9 +8114,9 @@ var $author$project$Main$update = F2(
 				}
 			case 'DeviceFound':
 				var value = msg.a;
-				var _v3 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$deviceDecoder, value);
-				if (_v3.$ === 'Ok') {
-					var device = _v3.a;
+				var _v2 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$deviceDecoder, value);
+				if (_v2.$ === 'Ok') {
+					var device = _v2.a;
 					var withoutExisting = A2(
 						$elm$core$List$filter,
 						function (found) {
@@ -7258,9 +8161,9 @@ var $author$project$Main$update = F2(
 				}
 			case 'ConnectionUpdated':
 				var value = msg.a;
-				var _v5 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$connectionDecoder, value);
-				if (_v5.$ === 'Ok') {
-					var connection = _v5.a;
+				var _v4 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$connectionDecoder, value);
+				if (_v4.$ === 'Ok') {
+					var connection = _v4.a;
 					var connected = connection.connected ? $elm$core$Maybe$Just(
 						A2($author$project$Main$Device, connection.deviceId, connection.name)) : $elm$core$Maybe$Nothing;
 					return _Utils_Tuple2(
@@ -7284,12 +8187,12 @@ var $author$project$Main$update = F2(
 					$author$project$Main$startAdvertising(_Utils_Tuple0));
 			case 'AdvertisingUpdated':
 				var value = msg.a;
-				var _v6 = A2(
+				var _v5 = A2(
 					$elm$json$Json$Decode$decodeValue,
 					A2($elm$json$Json$Decode$field, 'status', $elm$json$Json$Decode$string),
 					value);
-				if (_v6.$ === 'Ok') {
-					var status = _v6.a;
+				if (_v5.$ === 'Ok') {
+					var status = _v5.a;
 					return _Utils_Tuple2(
 						_Utils_update(
 							model,
@@ -7303,7 +8206,7 @@ var $author$project$Main$update = F2(
 				}
 			case 'OfferCard':
 				var cardId = msg.a;
-				var _v7 = _Utils_Tuple3(
+				var _v6 = _Utils_Tuple3(
 					model.connectedDevice,
 					model.pendingTradeId,
 					$elm$core$List$head(
@@ -7313,9 +8216,9 @@ var $author$project$Main$update = F2(
 								return _Utils_eq(card.id, cardId);
 							},
 							model.collection)));
-				if (((_v7.a.$ === 'Just') && (_v7.b.$ === 'Nothing')) && (_v7.c.$ === 'Just')) {
-					var _v8 = _v7.b;
-					var card = _v7.c.a;
+				if (((_v6.a.$ === 'Just') && (_v6.b.$ === 'Nothing')) && (_v6.c.$ === 'Just')) {
+					var _v7 = _v6.b;
+					var card = _v6.c.a;
 					return _Utils_Tuple2(
 						_Utils_update(
 							model,
@@ -7330,12 +8233,12 @@ var $author$project$Main$update = F2(
 				}
 			case 'TradeUpdated':
 				var value = msg.a;
-				var _v9 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$tradeResultDecoder, value);
-				if (_v9.$ === 'Ok') {
-					var _v10 = _v9.a;
-					var cardId = _v10.a;
-					var succeeded = _v10.b;
-					var status = _v10.c;
+				var _v8 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$tradeResultDecoder, value);
+				if (_v8.$ === 'Ok') {
+					var _v9 = _v8.a;
+					var cardId = _v9.a;
+					var succeeded = _v9.b;
+					var status = _v9.c;
 					var newModel = succeeded ? _Utils_update(
 						model,
 						{
@@ -7352,7 +8255,10 @@ var $author$project$Main$update = F2(
 									return !_Utils_eq(card.id, cardId);
 								},
 								model.collection),
-							pendingTradeId: $elm$core$Maybe$Nothing
+							pendingTradeId: $elm$core$Maybe$Nothing,
+							selectedCardId: _Utils_eq(
+								model.selectedCardId,
+								$elm$core$Maybe$Just(cardId)) ? $elm$core$Maybe$Nothing : model.selectedCardId
 						}) : _Utils_update(
 						model,
 						{
@@ -7368,9 +8274,9 @@ var $author$project$Main$update = F2(
 				}
 			case 'DataReceived':
 				var value = msg.a;
-				var _v11 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$tradeCardDecoder, value);
-				if (_v11.$ === 'Ok') {
-					var card = _v11.a;
+				var _v10 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$tradeCardDecoder, value);
+				if (_v10.$ === 'Ok') {
+					var card = _v10.a;
 					if (A2(
 						$elm$core$List$any,
 						function (owned) {
@@ -7405,7 +8311,7 @@ var $author$project$Main$update = F2(
 							}),
 						$elm$core$Platform$Cmd$none);
 				}
-			default:
+			case 'StateLoaded':
 				var value = msg.a;
 				var saved = $author$project$Main$decodeSavedState(value);
 				return _Utils_Tuple2(
@@ -7420,6 +8326,59 @@ var $author$project$Main$update = F2(
 								$elm$core$List$length(saved.collection)),
 							lastDrawTime: saved.lastDrawTime
 						}),
+					$elm$core$Platform$Cmd$none);
+			case 'ChangeTab':
+				var tab = msg.a;
+				return _Utils_Tuple2(
+					_Utils_update(
+						model,
+						{activeTab: tab, selectedCardId: $elm$core$Maybe$Nothing}),
+					$elm$core$Platform$Cmd$none);
+			case 'SetRarityFilter':
+				var filter = msg.a;
+				return _Utils_Tuple2(
+					_Utils_update(
+						model,
+						{
+							rarityFilter: function () {
+								switch (filter) {
+									case 'Common':
+										return $elm$core$Maybe$Just($author$project$Main$Common);
+									case 'Uncommon':
+										return $elm$core$Maybe$Just($author$project$Main$Uncommon);
+									case 'Rare':
+										return $elm$core$Maybe$Just($author$project$Main$Rare);
+									case 'Epic':
+										return $elm$core$Maybe$Just($author$project$Main$Epic);
+									case 'Legendary':
+										return $elm$core$Maybe$Just($author$project$Main$Legendary);
+									default:
+										return $elm$core$Maybe$Nothing;
+								}
+							}()
+						}),
+					$elm$core$Platform$Cmd$none);
+			case 'SetSortOrder':
+				var order = msg.a;
+				return _Utils_Tuple2(
+					_Utils_update(
+						model,
+						{sortOrder: order}),
+					$elm$core$Platform$Cmd$none);
+			case 'SelectCard':
+				var cardId = msg.a;
+				return _Utils_Tuple2(
+					_Utils_update(
+						model,
+						{
+							selectedCardId: $elm$core$Maybe$Just(cardId)
+						}),
+					$elm$core$Platform$Cmd$none);
+			default:
+				return _Utils_Tuple2(
+					_Utils_update(
+						model,
+						{selectedCardId: $elm$core$Maybe$Nothing}),
 					$elm$core$Platform$Cmd$none);
 		}
 	});

@@ -12,8 +12,23 @@
   <script src="elm.js"></script>
   <script src="src/ports.bundle.js"></script>
   <script>
-    const app = Elm.Main.init({ node: document.getElementById('app'), flags: {} });
-    window.wireUpPorts(app);
+    const launchApp = (flags) => {
+      const app = Elm.Main.init({ node: document.getElementById('app'), flags });
+      window.wireUpPorts(app);
+    };
+
+    fetch('cards.json')
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        return response.json();
+      })
+      .then((cardCatalog) => launchApp({ cardCatalog }))
+      .catch((error) => {
+        console.error('Could not load cards.json:', error);
+        launchApp({ catalogError: error instanceof Error ? error.message : String(error) });
+      });
   </script>
 </body>
 </html>

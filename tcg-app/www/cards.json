@@ -1,0 +1,12 @@
+[
+  { "name": "Shuzz the Poet", "rarity": "Common", "health": 20, "attack": 5, "defense": 3, "artUrl": "cards/shuzz_the_poet_sketch.jpeg" },
+  { "name": "River Sprite", "rarity": "Common", "health": 18, "attack": 4, "defense": 4, "artUrl": null },
+  { "name": "Stone Guard", "rarity": "Uncommon", "health": 30, "attack": 6, "defense": 8 },
+  { "name": "Wind Dancer", "rarity": "Uncommon", "health": 22, "attack": 8, "defense": 5 },
+  { "name": "Frost Warden", "rarity": "Rare", "health": 40, "attack": 12, "defense": 10 },
+  { "name": "Shadow Blade", "rarity": "Rare", "health": 35, "attack": 15, "defense": 7 },
+  { "name": "Storm Titan", "rarity": "Epic", "health": 55, "attack": 20, "defense": 15 },
+  { "name": "Void Reaper", "rarity": "Epic", "health": 50, "attack": 25, "defense": 12 },
+  { "name": "Celestial Dragon", "rarity": "Legendary", "health": 80, "attack": 35, "defense": 25 },
+  { "name": "Eternal Phoenix", "rarity": "Legendary", "health": 75, "attack": 40, "defense": 20 }
+]

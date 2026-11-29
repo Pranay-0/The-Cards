@@ -12,8 +12,29 @@
   <script src="www/elm.js"></script>
   <script src="www/src/ports.bundle.js"></script>
   <script>
-    const app = Elm.Main.init({ node: document.getElementById('app'), flags: {} });
-    window.wireUpPorts(app);
+    const launchApp = (flags) => {
+      const app = Elm.Main.init({ node: document.getElementById('app'), flags });
+      window.wireUpPorts(app);
+    };
+
+    fetch('www/cards.json')
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        return response.json();
+      })
+      .then((cardCatalog) => {
+        const cardsWithLocalPaths = cardCatalog.map((card) => ({
+          ...card,
+          artUrl: card.artUrl ? `www/${card.artUrl}` : null,
+        }));
+        launchApp({ cardCatalog: cardsWithLocalPaths });
+      })
+      .catch((error) => {
+        console.error('Could not load www/cards.json:', error);
+        launchApp({ catalogError: error instanceof Error ? error.message : String(error) });
+      });
   </script>
 </body>
 </html>

@@ -26,8 +26,33 @@ Bluetooth exchange does not depend on a server.
   timer.
 - Dismissing a card earns tokens based on rarity. Otherwise cards stay
   in the local collection, including after app restarts.
-- Cards include an optional `artUrl` field so local artwork can be
-  added without changing the saved collection shape.
+
+## Customize the cards
+
+Edit `www/cards.json` to define the cards that can appear in future
+packs. Each entry has a name, one of the rarities `Common`, `Uncommon`,
+`Rare`, `Epic`, or `Legendary`, and integer health, attack, and defense
+values. Add artwork by putting an image in `www/cards/` and setting
+`artUrl` to its path relative to the web app, for example:
+
+```json
+{
+  "name": "Moonlit Griffin",
+  "rarity": "Epic",
+  "health": 48,
+  "attack": 19,
+  "defense": 14,
+  "artUrl": "cards/moonlit-griffin.webp"
+}
+```
+
+Set `artUrl` to `null` or leave it out to use the built-in card
+placeholder. The card collection reads the catalog at app startup;
+restart the app after editing it. Existing cards already in a saved
+collection keep their saved names, stats, and artwork, while newly
+drawn cards use the catalog. For Android, run `npm run build` and
+`npx cap copy android` after changing the catalog or images so they are
+included in the app.
 
 ## Bluetooth trading
 
@@ -50,6 +75,9 @@ in the foreground during trading.
   collection UI, and trade UI.
 - `src/ports.js` — BLE central calls, persistence, and native plugin
   event wiring.
+- `www/cards.json` — editable card names, rarity, stats, and artwork
+  paths used for new draws.
+- `www/cards/` — place your card art files here.
 - `www/styles.css` — responsive fantasy-themed interface.
 - `www/index.html` — loads the compiled Elm app and bundled ports once.
 - `android/app/src/main/java/com/example/cardvault/TcgPeripheralPlugin.java`
