@@ -107,6 +107,24 @@ public class TcgPeripheralPlugin extends Plugin {
         call.resolve();
     }
 
+    @PluginMethod
+    public void disconnectPeer(PluginCall call) {
+        String requestedDeviceId = call.getString("deviceId");
+        BluetoothGattServer server = gattServer;
+        BluetoothDevice peer = connectedPeer;
+        if (server == null || peer == null) {
+            call.reject("No Bluetooth player is connected to this device.");
+            return;
+        }
+        if (requestedDeviceId == null || !peer.getAddress().equals(requestedDeviceId)) {
+            call.reject("The requested Bluetooth player is not connected to this device.");
+            return;
+        }
+
+        server.cancelConnection(peer);
+        call.resolve();
+    }
+
     private void openGattServer(PluginCall call) {
         if (advertiseCallback != null) {
             JSObject result = new JSObject();

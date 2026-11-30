@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:elm": "elm make src/Main.elm --output=www/elm.js",
+    "build:elm": "elm make src/Main.elm --optimize --output=www/elm.js",
     "build:js": "esbuild src/ports.js --bundle --format=iife --outfile=www/src/ports.bundle.js",
     "build": "npm run build:elm && npm run build:js",
     "test": "node --test",

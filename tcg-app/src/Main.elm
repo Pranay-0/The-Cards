@@ -115,6 +115,7 @@ type alias BattleResult =
 
 type alias PlayerStats =
     { packsDrawn : Int
+    , cardsDrawn : Int
     , battlesPlayed : Int
     , battlesWon : Int
     , battlesLost : Int
@@ -177,9 +178,11 @@ type alias Model =
     , collection : List Card
     , tokens : Int
     , stats : PlayerStats
+    , starterPackClaimed : Bool
     , lastDrawTime : Int
     , currentTime : Int
     , nextCardId : Int
+    , savedStateLoaded : Bool
     , drawPending : Bool
     , lastDrawn : List Card
     , recentDrawExpanded : Bool
@@ -214,6 +217,7 @@ type alias Model =
     , battleRemoteOrder : List String
     , battleResolveStarted : Bool
     , battleResult : Maybe BattleResult
+    , battlePrize : Maybe BattleCard
     , battleLocalDeck : List BattleCard
     , battleLocalResultHash : Maybe String
     , battleRemoteResultHash : Maybe String
@@ -237,6 +241,20 @@ cardsPerDraw =
     5
 
 
+firstPackCardCount : Int
+firstPackCardCount =
+    10
+
+
+cardsPerDrawFor : Model -> Int
+cardsPerDrawFor model =
+    if not model.starterPackClaimed then
+        firstPackCardCount
+
+    else
+        cardsPerDraw
+
+
 defaultPlayerName : String
 defaultPlayerName =
     "Card Player"
@@ -250,6 +268,7 @@ maxAdvertisingNameBytes =
 emptyPlayerStats : PlayerStats
 emptyPlayerStats =
     { packsDrawn = 0
+    , cardsDrawn = 0
     , battlesPlayed = 0
     , battlesWon = 0
     , battlesLost = 0
@@ -259,9 +278,12 @@ emptyPlayerStats =
     }
 
 
-recordPackDraw : PlayerStats -> PlayerStats
-recordPackDraw stats =
-    { stats | packsDrawn = stats.packsDrawn + 1 }
+recordPackDraw : Int -> PlayerStats -> PlayerStats
+recordPackDraw cardCount stats =
+    { stats
+        | packsDrawn = stats.packsDrawn + 1
+        , cardsDrawn = stats.cardsDrawn + cardCount
+    }
 
 
 recordTrade : Int -> PlayerStats -> PlayerStats
@@ -279,7 +301,7 @@ tokensForDraw =
 
 battleRuleVersion : Int
 battleRuleVersion =
-    2
+    3
 
 
 init : Encode.Value -> ( Model, Cmd Msg )
@@ -482,6 +504,7 @@ type Msg
     | ScanUpdated Decode.Value
     | DeviceFound Decode.Value
     | ConnectToDevice String
+    | DisconnectFromPlayer
     | ConnectionUpdated Decode.Value
     | StartAdvertising
     | SetAdvertisingName String
@@ -522,9 +545,13 @@ remainingCooldownMs model =
 
 canDraw : Model -> Bool
 canDraw model =
-    model.currentTime > 0
+    model.savedStateLoaded
+        && model.currentTime > 0
         && not model.drawPending
-        && (remainingCooldownMs model == 0 || model.tokens >= tokensForDraw)
+        && (not model.starterPackClaimed
+                || remainingCooldownMs model == 0
+                || model.tokens >= tokensForDraw
+           )
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
@@ -533,7 +560,7 @@ update msg model =
         RequestDraw ->
             if canDraw model then
                 ( { model | drawPending = True }
-                , Random.generate GotCards (Random.list cardsPerDraw (cardGenerator model.cardCatalog))
+                , Random.generate GotCards (Random.list (cardsPerDrawFor model) (cardGenerator model.cardCatalog))
                 )
 
             else
@@ -554,12 +581,13 @@ update msg model =
                         generated
 
                 usedToken =
-                    remainingCooldownMs model > 0
+                    model.starterPackClaimed && remainingCooldownMs model > 0
 
                 newModel =
                     { model
                         | collection = cards ++ model.collection
-                        , stats = recordPackDraw model.stats
+                        , stats = recordPackDraw (List.length cards) model.stats
+                        , starterPackClaimed = True
                         , lastDrawn = cards
                         , recentDrawExpanded = True
                         , lastDrawTime = model.currentTime
@@ -601,6 +629,7 @@ update msg model =
                         { model
                             | collection = List.filter (\card -> card.id /= cardId) model.collection
                             , lastDrawn = List.filter (\card -> card.id /= cardId) model.lastDrawn
+                            , battleSelection = List.filter ((/=) cardId) model.battleSelection
                             , tokens = model.tokens + tokensGained
                             , selectedCardId =
                                 if model.selectedCardId == Just cardId then
@@ -672,6 +701,19 @@ update msg model =
                       }
                         , connectDevice deviceId
                         )
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        DisconnectFromPlayer ->
+            case model.connectedDevice of
+                Just device ->
+                    ( { model
+                        | connectionStatus = "Disconnecting..."
+                        , log = ("Disconnecting from " ++ device.name ++ "...") :: model.log
+                      }
+                    , disconnectDevice device.id
+                    )
 
                 Nothing ->
                     ( model, Cmd.none )
@@ -1086,6 +1128,9 @@ update msg model =
             in
             ( { model
                 | collection = saved.collection
+                , stats = saved.stats
+                , starterPackClaimed = saved.starterPackClaimed
+                , savedStateLoaded = True
                 , tokens = saved.tokens
                 , lastDrawTime = saved.lastDrawTime
                 , nextCardId = max saved.nextCardId (List.length saved.collection)
@@ -1155,15 +1200,18 @@ update msg model =
 
             else
                 let
-                    selection =
-                        if List.member cardId model.battleSelection then
-                            List.filter ((/=) cardId) model.battleSelection
+                    currentSelection =
+                        validBattleSelection model
 
-                        else if List.length model.battleSelection < 6 then
-                            model.battleSelection ++ [ cardId ]
+                    selection =
+                        if List.member cardId currentSelection then
+                            List.filter ((/=) cardId) currentSelection
+
+                        else if List.length currentSelection < 6 then
+                            currentSelection ++ [ cardId ]
 
                         else
-                            model.battleSelection
+                            currentSelection
 
                     newModel =
                         { model | battleSelection = selection, battleError = "" }
@@ -1177,7 +1225,7 @@ update msg model =
             else
                 let
                     newSelection =
-                        moveSelectedCard cardId offset model.battleSelection
+                        moveSelectedCard cardId offset (validBattleSelection model)
 
                     updated =
                         { model | battleSelection = newSelection }
@@ -1203,18 +1251,21 @@ update msg model =
 
             else
                 let
+                    normalizedModel =
+                        { model | battleSelection = validBattleSelection model }
+
                     fresh =
-                        resetBattleSession model
+                        resetBattleSession normalizedModel
 
                     peerId =
-                        model.connectedDevice |> Maybe.map .id
+                        normalizedModel.connectedDevice |> Maybe.map .id
 
                     ready =
                         { fresh
                             | battlePhase = BattlePreparing
                             , battleError = ""
                             , battlePeerId = peerId
-                            , battleLocalDeck = battleDeck model
+                            , battleLocalDeck = battleDeck normalizedModel
                         }
                 in
                 ( ready
@@ -1394,12 +1445,32 @@ resetBattleSession model =
         , battleRemoteOrder = []
         , battleResolveStarted = False
         , battleResult = Nothing
+        , battlePrize = Nothing
         , battleLocalDeck = []
         , battleLocalResultHash = Nothing
         , battleRemoteResultHash = Nothing
         , battleFinalized = False
         , battleLocalIsA = False
         }
+
+
+resetFinishedBattleForIncoming : Model -> Model
+resetFinishedBattleForIncoming model =
+    case model.battlePhase of
+        BattleWon ->
+            resetBattleSession model
+
+        BattleLost ->
+            resetBattleSession model
+
+        BattleDrawn ->
+            resetBattleSession model
+
+        BattleAborted ->
+            resetBattleSession model
+
+        _ ->
+            model
 
 
 localDeckPacket : Model -> Encode.Value
@@ -1410,7 +1481,7 @@ localDeckPacket model =
         , ( "d"
           , battleDeck model
                 |> List.sortBy .id
-                |> Encode.list encodeBattleCard
+                |> Encode.list encodeBattleCardPacket
           )
         ]
 
@@ -1557,10 +1628,14 @@ receiveBattlePacket packetType value model =
             receivePlayerName value model
 
         "deck" ->
+            let
+                incomingModel =
+                    resetFinishedBattleForIncoming model
+            in
             case Decode.decodeValue battleDeckPacketDecoder value of
                 Ok ( version, deck ) ->
                     if version /= battleRuleVersion then
-                        abortBattle "The opponent uses a different battle rule version." model
+                        abortBattle "The opponent uses a different battle rule version." incomingModel
 
                     else
                         let
@@ -1568,41 +1643,45 @@ receiveBattlePacket packetType value model =
                                 validateBattleDeck deck
                         in
                         if not (List.isEmpty errors) then
-                            abortBattle ("The opponent's deck is invalid: " ++ String.join " " errors) model
+                            abortBattle ("The opponent's deck is invalid: " ++ String.join " " errors) incomingModel
 
-                        else if not (List.isEmpty model.battleOpponentDeck) && model.battleOpponentDeck /= deck then
-                            abortBattle "The opponent changed their deck after sharing it." model
+                        else if not (List.isEmpty incomingModel.battleOpponentDeck) && incomingModel.battleOpponentDeck /= deck then
+                            abortBattle "The opponent changed their deck after sharing it." incomingModel
 
                         else
                             maybeVerifyRemoteReveal
-                                { model
+                                { incomingModel
                                     | battleOpponentDeck = deck
                                     , battleError = ""
                                 }
 
                 Err _ ->
-                    abortBattle "The opponent sent an unreadable battle deck." model
+                    abortBattle "The opponent sent an unreadable battle deck." incomingModel
 
         "commit" ->
+            let
+                incomingModel =
+                    resetFinishedBattleForIncoming model
+            in
             case Decode.decodeValue battleCommitPacketDecoder value of
                 Ok ( version, commitment ) ->
                     if version /= battleRuleVersion then
-                        abortBattle "The opponent uses a different battle rule version." model
+                        abortBattle "The opponent uses a different battle rule version." incomingModel
 
                     else if String.length commitment /= 64 then
-                        abortBattle "The opponent sent a malformed battle commitment." model
+                        abortBattle "The opponent sent a malformed battle commitment." incomingModel
 
                     else
                         let
                             updated =
-                                { model
+                                { incomingModel
                                     | battleRemoteCommit = Just commitment
                                     , battlePhase =
-                                        if model.battlePhase == BattleIdle then
+                                        if incomingModel.battlePhase == BattleIdle then
                                             BattleCommitted
 
                                         else
-                                            model.battlePhase
+                                            incomingModel.battlePhase
                                 }
 
                             ( withReveal, revealCmd ) =
@@ -1614,14 +1693,18 @@ receiveBattlePacket packetType value model =
                         ( ready, Cmd.batch [ revealCmd, verifyCmd ] )
 
                 Err _ ->
-                    abortBattle "The opponent sent an unreadable battle commitment." model
+                    abortBattle "The opponent sent an unreadable battle commitment." incomingModel
 
         "reveal" ->
-            if model.battleRemoteReveal /= Nothing then
-                ( model, Cmd.none )
+            let
+                incomingModel =
+                    resetFinishedBattleForIncoming model
+            in
+            if incomingModel.battleRemoteReveal /= Nothing then
+                ( incomingModel, Cmd.none )
 
             else
-                maybeVerifyRemoteReveal { model | battleRemoteReveal = Just value }
+                maybeVerifyRemoteReveal { incomingModel | battleRemoteReveal = Just value }
 
         "result" ->
             case Decode.decodeValue battleResultPacketDecoder value of
@@ -1816,6 +1899,7 @@ receivePrize value model =
                                         | collection = receivedCard :: model.collection
                                         , receivedPrizeTransactions = transactionId :: model.receivedPrizeTransactions
                                         , battlePhase = BattleWon
+                                        , battlePrize = Just (battleCardFrom receivedCard)
                                         , battleError = ""
                                         , log = ("Won " ++ receivedCard.name ++ " as the battle prize.") :: model.log
                                     }
@@ -2173,6 +2257,8 @@ applyTradeCards transactionId model localCards remoteCards =
     in
     { model
         | collection = imported ++ remaining
+        , battleSelection =
+            List.filter (\cardId -> not (List.member cardId localIds)) model.battleSelection
         , stats = recordTrade (List.length localCards + List.length remoteCards) model.stats
         , lastDrawn =
             imported
@@ -2202,6 +2288,7 @@ receiveTradeAck value model =
                                 { model
                                     | collection = List.filter (\card -> card.id /= entry.card.id) model.collection
                                     , lastDrawn = List.filter (\card -> card.id /= entry.card.id) model.lastDrawn
+                                    , battleSelection = List.filter ((/=) entry.card.id) model.battleSelection
                                     , tradeOutbox = List.filter (\pending -> pending.transactionId /= transactionId) model.tradeOutbox
                                     , pendingTradeId =
                                         if model.pendingTradeId == Just entry.card.id then
@@ -2416,8 +2503,8 @@ maybeResolveBattle model =
                         (Encode.object
                             [ ( "seedA", Encode.string (if localIsA then localSeed else remoteSeed) )
                             , ( "seedB", Encode.string (if localIsA then remoteSeed else localSeed) )
-                            , ( "deckA", Encode.list encodeBattleCard deckA )
-                            , ( "deckB", Encode.list encodeBattleCard deckB )
+                            , ( "deckA", Encode.list encodeBattleCardForResolver deckA )
+                            , ( "deckB", Encode.list encodeBattleCardForResolver deckB )
                             ]
                         )
                     )
@@ -2527,6 +2614,8 @@ maybeFinalizeBattle model extraCmd =
                                         | battlePhase = BattleLost
                                         , collection = List.filter (\card -> card.id /= prize.id) model.collection
                                         , lastDrawn = List.filter (\card -> card.id /= prize.id) model.lastDrawn
+                                        , battleSelection = List.filter ((/=) prize.id) model.battleSelection
+                                        , battlePrize = Just prize
                                         , prizeOutbox = outboxEntry :: model.prizeOutbox
                                         , log = ("Battle lost. " ++ prize.name ++ " is queued for delivery.") :: model.log
                                     }
@@ -2682,6 +2771,20 @@ battleCardFrom card =
     }
 
 
+validBattleSelection : Model -> List String
+validBattleSelection model =
+    List.foldl
+        (\cardId selection ->
+            if List.member cardId selection || not (List.any (\card -> card.id == cardId) model.collection) then
+                selection
+
+            else
+                selection ++ [ cardId ]
+        )
+        []
+        model.battleSelection
+
+
 battleDeck : Model -> List BattleCard
 battleDeck model =
     List.filterMap
@@ -2691,7 +2794,7 @@ battleDeck model =
                 |> List.head
                 |> Maybe.map battleCardFrom
         )
-        model.battleSelection
+        (validBattleSelection model)
 
 
 moveSelectedCard : String -> Int -> List String -> List String
@@ -2784,8 +2887,11 @@ validateBattleCard card =
 battleLocked : Model -> Bool
 battleLocked model =
     case model.battlePhase of
-        BattleCommitted ->
+        BattlePreparing ->
             True
+
+        BattleCommitted ->
+            model.battleLocalSeed /= Nothing
 
         BattleRevealing ->
             True
@@ -2801,6 +2907,14 @@ battleLocked model =
 
         _ ->
             False
+
+
+incomingBattle : Model -> Bool
+incomingBattle model =
+    model.battleLocalSeed == Nothing
+        && (model.battlePhase == BattleCommitted
+                || (model.battlePhase == BattleIdle && not (List.isEmpty model.battleOpponentDeck))
+           )
 
 
 rarityDecoder : Decode.Decoder Rarity
@@ -2957,42 +3071,71 @@ tradeStatsDecoder =
             )
 
 
-encodeBattleCard : BattleCard -> Encode.Value
-encodeBattleCard card =
+encodeBattleCardForResolver : BattleCard -> Encode.Value
+encodeBattleCardForResolver card =
     Encode.object
-        [ ( "i", Encode.string card.id )
-        , ( "n", Encode.string card.name )
-        , ( "r", Encode.int (rarityCode card.rarity) )
-        , ( "s"
-          , Encode.list Encode.int
-                [ card.stats.health
-                , card.stats.attack
-                , card.stats.defense
-                , card.stats.specialAttack
-                , card.stats.specialDefense
-                , card.stats.speed
-                ]
-          )
+        [ ( "id", Encode.string card.id )
+        , ( "name", Encode.string card.name )
+        , ( "rarity", Encode.string (rarityToString card.rarity) )
+        , ( "stats", encodeStats card.stats )
+        ]
+
+
+encodeBattleCardPacket : BattleCard -> Encode.Value
+encodeBattleCardPacket card =
+    Encode.list identity
+        [ Encode.string card.id
+        , Encode.string card.name
+        , Encode.int (rarityCode card.rarity)
+        , Encode.list Encode.int
+            [ card.stats.health
+            , card.stats.attack
+            , card.stats.defense
+            , card.stats.specialAttack
+            , card.stats.specialDefense
+            , card.stats.speed
+            ]
         ]
 
 
 battleCardDecoder : Decode.Decoder BattleCard
 battleCardDecoder =
+    Decode.oneOf
+        [ battleCardTupleDecoder
+        , battleCardObjectDecoder
+        ]
+
+
+battleCardTupleDecoder : Decode.Decoder BattleCard
+battleCardTupleDecoder =
+    Decode.map4 BattleCard
+        (Decode.index 0 Decode.string)
+        (Decode.index 1 Decode.string)
+        (Decode.index 2 battleRarityDecoder)
+        (Decode.index 3 battleStatsListDecoder)
+
+
+battleCardObjectDecoder : Decode.Decoder BattleCard
+battleCardObjectDecoder =
     Decode.map4 BattleCard
         (Decode.field "i" Decode.string)
         (Decode.field "n" Decode.string)
         (Decode.field "r" battleRarityDecoder)
-        (Decode.field "s" (Decode.list Decode.int)
-            |> Decode.andThen
-                (\stats ->
-                    case stats of
-                        [ health, attack, defense, specialAttack, specialDefense, speed ] ->
-                            Decode.succeed (Stats health attack defense specialAttack specialDefense speed)
+        (Decode.field "s" battleStatsListDecoder)
 
-                        _ ->
-                            Decode.fail "Battle card must include exactly six stats."
-                )
-        )
+
+battleStatsListDecoder : Decode.Decoder Stats
+battleStatsListDecoder =
+    Decode.list Decode.int
+        |> Decode.andThen
+            (\stats ->
+                case stats of
+                    [ health, attack, defense, specialAttack, specialDefense, speed ] ->
+                        Decode.succeed (Stats health attack defense specialAttack specialDefense speed)
+
+                    _ ->
+                        Decode.fail "Battle card must include exactly six stats."
+            )
 
 
 battleRarityDecoder : Decode.Decoder Rarity
@@ -3270,6 +3413,7 @@ encodeState model =
     Encode.object
         [ ( "collection", Encode.list encodeCard model.collection )
         , ( "stats", encodePlayerStats model.stats )
+        , ( "starterPackClaimed", Encode.bool model.starterPackClaimed )
         , ( "playerName", Encode.string model.playerName )
         , ( "tokens", Encode.int model.tokens )
         , ( "lastDrawTime", Encode.int model.lastDrawTime )
@@ -3287,6 +3431,7 @@ encodePlayerStats : PlayerStats -> Encode.Value
 encodePlayerStats stats =
     Encode.object
         [ ( "packsDrawn", Encode.int stats.packsDrawn )
+        , ( "cardsDrawn", Encode.int stats.cardsDrawn )
         , ( "battlesPlayed", Encode.int stats.battlesPlayed )
         , ( "battlesWon", Encode.int stats.battlesWon )
         , ( "battlesLost", Encode.int stats.battlesLost )
@@ -3298,8 +3443,14 @@ encodePlayerStats stats =
 
 playerStatsDecoder : Decode.Decoder PlayerStats
 playerStatsDecoder =
-    Decode.map7 PlayerStats
+    Decode.map8 PlayerStats
         (statField "packsDrawn")
+        (Decode.oneOf
+            [ Decode.field "cardsDrawn" Decode.int
+            , Decode.field "packsDrawn" Decode.int |> Decode.map (\packs -> packs * cardsPerDraw)
+            ]
+            |> Decode.map (max 0)
+        )
         (statField "battlesPlayed")
         (statField "battlesWon")
         (statField "battlesLost")
@@ -3351,6 +3502,10 @@ decodeSavedState value =
         stats =
             Decode.decodeValue (Decode.field "stats" playerStatsDecoder) value
                 |> Result.withDefault emptyPlayerStats
+
+        starterPackClaimed =
+            Decode.decodeValue (Decode.field "starterPackClaimed" Decode.bool) value
+                |> Result.withDefault False
 
         tokens =
             Decode.decodeValue (Decode.field "tokens" Decode.int) value
@@ -3405,9 +3560,11 @@ decodeSavedState value =
     , collection = collection
     , tokens = max 0 tokens
     , stats = stats
+    , starterPackClaimed = starterPackClaimed
     , lastDrawTime = max 0 lastDrawTime
     , currentTime = 0
     , nextCardId = max 0 nextCardId
+    , savedStateLoaded = False
     , drawPending = False
     , lastDrawn = []
     , recentDrawExpanded = False
@@ -3441,6 +3598,7 @@ decodeSavedState value =
     , battleRemoteOrder = []
     , battleResolveStarted = False
     , battleResult = Nothing
+    , battlePrize = Nothing
     , battleLocalDeck = []
     , battleLocalResultHash = Nothing
     , battleRemoteResultHash = Nothing
@@ -3481,6 +3639,9 @@ port scanDevices : () -> Cmd msg
 
 
 port connectDevice : String -> Cmd msg
+
+
+port disconnectDevice : String -> Cmd msg
 
 
 port sendTradeData : Encode.Value -> Cmd msg
@@ -3597,6 +3758,11 @@ view model =
                 |> Maybe.map .name
                 |> Maybe.withDefault model.connectionStatus
 
+        topbarStatus =
+            model.connectedDevice
+                |> Maybe.map (\device -> "Connected to " ++ device.name)
+                |> Maybe.withDefault model.advertisingStatus
+
         page =
             case model.activeTab of
                 CardsTab ->
@@ -3620,8 +3786,18 @@ view model =
                     ]
                 ]
             , div [ class "topbar-status" ]
-                [ span [ class "status-dot", attribute "aria-hidden" "true" ] []
-                , span [] [ text model.advertisingStatus ]
+                [ span
+                    [ class
+                        (if model.connectedDevice == Nothing then
+                            "status-dot"
+
+                         else
+                            "status-dot connected"
+                        )
+                    , attribute "aria-hidden" "true"
+                    ]
+                    []
+                , span [ class "topbar-status-label" ] [ text topbarStatus ]
                 ]
             ]
         , main_ [ class "main-content" ]
@@ -3669,15 +3845,60 @@ viewCardsPage model remaining drawReady timerProgress =
                 [ div []
                     [ h2 [] [ text "Draw a pack" ]
                     ]
-                , span [ class "pack-count" ] [ text "5 per pack" ]
+                , span [ class "pack-count" ]
+                    [ text
+                        (if not model.starterPackClaimed then
+                            "10-card first pack"
+
+                         else
+                            "5 per pack"
+                        )
+                    ]
                 ]
             , div [ class "timer-row" ]
-                [ span [ class "timer-label" ] [ text (if remaining == 0 then "NEXT PACK" else "NEXT PACK IN") ]
-                , span [ class (if remaining == 0 then "timer-value timer-ready" else "timer-value") ]
-                    [ text (if remaining == 0 then "READY" else formatDuration remaining) ]
+                [ span [ class "timer-label" ]
+                    [ text
+                        (if not model.starterPackClaimed then
+                            "STARTER PACK"
+
+                         else if remaining == 0 then
+                            "NEXT PACK"
+
+                         else
+                            "NEXT PACK IN"
+                        )
+                    ]
+                , span
+                    [ class
+                        (if not model.starterPackClaimed || remaining == 0 then
+                            "timer-value timer-ready"
+
+                         else
+                            "timer-value"
+                        )
+                    ]
+                    [ text
+                        (if not model.starterPackClaimed || remaining == 0 then
+                            "READY"
+
+                         else
+                            formatDuration remaining
+                        )
+                    ]
                 ]
             , div [ class "timer-track" ]
-                [ div [ class "timer-fill", Html.Attributes.style "width" (String.fromInt timerProgress ++ "%") ] [] ]
+                [ div
+                    [ class "timer-fill"
+                    , Html.Attributes.style "width"
+                        (if not model.starterPackClaimed then
+                            "100%"
+
+                         else
+                            String.fromInt timerProgress ++ "%"
+                        )
+                    ]
+                    []
+                ]
             , div [ class "draw-footer" ]
                 [ button
                     [ class "button button-gold draw-button"
@@ -3688,14 +3909,17 @@ viewCardsPage model remaining drawReady timerProgress =
                         (if model.drawPending then
                             "Drawing..."
 
+                         else if not model.starterPackClaimed then
+                            "Draw 10 Cards"
+
                          else if remaining == 0 then
-                            "Draw 5 Cards"
+                            "Draw " ++ String.fromInt (cardsPerDrawFor model) ++ " Cards"
 
                          else if drawReady then
                             "Draw early · 10 tokens"
 
                          else
-                            "Draw 5 cards"
+                            "Draw " ++ String.fromInt (cardsPerDrawFor model) ++ " cards"
                         )
                     ]
                 , div [ class "token-note" ]
@@ -3836,8 +4060,19 @@ viewTradingPage model connectedName =
                 ]
             , div [ class "connection-card" ]
                 [ span [ class (if model.connectedDevice == Nothing then "connection-indicator" else "connection-indicator connected") ] []
-                , div []
+                , div [ class "connection-card-copy" ]
                     [ h3 [] [ text connectedName ] ]
+                , case model.connectedDevice of
+                    Just _ ->
+                        button
+                            [ class "button button-small button-outline"
+                            , onClick DisconnectFromPlayer
+                            , disabled (model.connectionStatus == "Disconnecting...")
+                            ]
+                            [ text "Disconnect" ]
+
+                    Nothing ->
+                        text ""
                 ]
             , div [ class "advertising-name-panel" ]
                 [ label [ class "advertising-name-label", attribute "for" "advertising-name" ]
@@ -4114,7 +4349,7 @@ viewBattlePage model =
             validateBattleDeck chosen
 
         inProgress =
-            battleLocked model || model.battlePhase == BattlePreparing
+            battleLocked model
     in
     section [ class "page-content battle-page" ]
         [ div [ class "section-heading battle-heading" ]
@@ -4172,18 +4407,7 @@ viewBattlePage model =
                         , disabled (inProgress || not (List.isEmpty deckErrors) || model.connectedDevice == Nothing)
                         ]
                         [ text
-                            (if model.battlePhase == BattlePreparing then
-                                    "Preparing..."
-
-                             else if inProgress then
-                                "Battle in progress"
-
-                             else if model.battlePhase == BattleAborted || model.battlePhase == BattleWon || model.battlePhase == BattleLost || model.battlePhase == BattleDrawn then
-                                "Battle again"
-
-                             else
-                                "Challenge"
-                            )
+                            (battleActionLabel model)
                         ]
                     , if model.connectedDevice == Nothing then
                         button [ class "button button-outline", onClick (ChangeTab TradingTab) ] [ text "Connect" ]
@@ -4193,11 +4417,11 @@ viewBattlePage model =
                     ]
                 ]
             , section [ class "panel battle-status-panel" ]
-                [ h3 [] [ text (battlePhaseLabel model.battlePhase) ]
-                , if model.battlePhase == BattleResolving then
+                [ h3 [] [ text (battlePhaseLabel model) ]
+                , if List.member model.battlePhase [ BattleRevealing, BattleResolving, BattleWaitingForResult ] then
                     div [ class "battle-resolving", attribute "role" "status", attribute "aria-live" "polite" ]
                         [ span [ class "battle-resolving-sigil", attribute "aria-hidden" "true" ] [ text "⚔" ]
-                        , strong [ class "battle-resolving-copy" ] [ text "Resolving duels..." ]
+                        , strong [ class "battle-resolving-copy" ] [ text (battleAnimationLabel model.battlePhase) ]
                         , div [ class "battle-resolving-slots", attribute "aria-hidden" "true" ]
                             (List.map (\slot -> span [ class "battle-resolving-slot" ] [ text slot ]) [ "1", "2", "3", "4", "5", "6" ])
                         ]
@@ -4332,7 +4556,7 @@ viewStatsPage model =
             ]
         , div [ class "stats-grid" ]
             [ viewStatCard "Packs opened" (String.fromInt model.stats.packsDrawn) "▤"
-            , viewStatCard "Cards drawn" (String.fromInt (model.stats.packsDrawn * cardsPerDraw)) "✦"
+            , viewStatCard "Cards drawn" (String.fromInt model.stats.cardsDrawn) "✦"
             , viewStatCard "Trades completed" (String.fromInt model.stats.tradesCompleted) "⇄"
             , viewStatCard "Cards exchanged" (String.fromInt model.stats.cardsTraded) "♧"
             , viewStatCard "Battles fought" (String.fromInt model.stats.battlesPlayed) "⚔"
@@ -4387,8 +4611,11 @@ viewStatCard label value icon =
 viewBattleCardChoice : Model -> Card -> Html Msg
 viewBattleCardChoice model card =
     let
+        selection =
+            validBattleSelection model
+
         selectedIndex =
-            model.battleSelection
+            selection
                 |> List.indexedMap Tuple.pair
                 |> List.filter (\( _, id ) -> id == card.id)
                 |> List.head
@@ -4397,7 +4624,7 @@ viewBattleCardChoice model card =
             selectedIndex /= Nothing
 
         unavailable =
-            not isSelected && List.length model.battleSelection >= 6
+            not isSelected && List.length selection >= 6
     in
     article
         [ class
@@ -4443,22 +4670,30 @@ viewBattleCardChoice model card =
             Just ( index, _ ) ->
                 div [ class "battle-order-actions" ]
                     [ button [ class "order-button", onClick (MoveBattleCard card.id -1), disabled (battleLocked model || index == 0), title "Move this card earlier" ] [ text "↑" ]
-                    , button [ class "order-button", onClick (MoveBattleCard card.id 1), disabled (battleLocked model || index == List.length model.battleSelection - 1), title "Move this card later" ] [ text "↓" ]
+                    , button [ class "order-button", onClick (MoveBattleCard card.id 1), disabled (battleLocked model || index == List.length selection - 1), title "Move this card later" ] [ text "↓" ]
                     ]
         ]
 
 
-battlePhaseLabel : BattlePhase -> String
-battlePhaseLabel phase =
-    case phase of
+battlePhaseLabel : Model -> String
+battlePhaseLabel model =
+    case model.battlePhase of
         BattleIdle ->
-            "Ready"
+            if incomingBattle model then
+                "Incoming battle"
+
+            else
+                "Ready"
 
         BattlePreparing ->
             "Preparing..."
 
         BattleCommitted ->
-            "Waiting for player"
+            if incomingBattle model then
+                "Incoming battle"
+
+            else
+                "Waiting for player"
 
         BattleRevealing ->
             "Verifying"
@@ -4470,19 +4705,80 @@ battlePhaseLabel phase =
             "Verifying result"
 
         BattleWaitingForPrize ->
-            "Prize pending"
+            "Prize incoming"
 
         BattleWon ->
             "Victory"
 
         BattleLost ->
-            "Defeat · prize pending"
+            "Defeat"
 
         BattleDrawn ->
             "Draw"
 
         BattleAborted ->
             "Stopped safely"
+
+
+battleAnimationLabel : BattlePhase -> String
+battleAnimationLabel phase =
+    case phase of
+        BattleRevealing ->
+            "Verifying the duel..."
+
+        BattleResolving ->
+            "Resolving duels..."
+
+        BattleWaitingForResult ->
+            "Confirming result..."
+
+        _ ->
+            "Battle in progress..."
+
+
+battleActionLabel : Model -> String
+battleActionLabel model =
+    case model.battlePhase of
+        BattleIdle ->
+            if incomingBattle model then
+                "Accept battle"
+
+            else
+                "Challenge"
+
+        BattlePreparing ->
+            "Preparing..."
+
+        BattleCommitted ->
+            if incomingBattle model then
+                "Accept battle"
+
+            else
+                "Waiting for player"
+
+        BattleRevealing ->
+            "Verifying..."
+
+        BattleResolving ->
+            "Resolving..."
+
+        BattleWaitingForResult ->
+            "Checking result..."
+
+        BattleWaitingForPrize ->
+            "Prize pending"
+
+        BattleWon ->
+            "Battle again"
+
+        BattleLost ->
+            "Battle again"
+
+        BattleDrawn ->
+            "Battle again"
+
+        BattleAborted ->
+            "Try again"
 
 
 viewBattleResult : Model -> Html Msg
@@ -4523,6 +4819,25 @@ viewBattleResult model =
                                     |> List.head
                             )
                             model.battleRemoteOrder
+
+                    prizeMessage =
+                        case model.battlePrize of
+                            Just prize ->
+                                if localWinner then
+                                    "You won " ++ prize.name ++ " from your opponent."
+
+                                else
+                                    "You lost " ++ prize.name ++ " to your opponent."
+
+                            Nothing ->
+                                if result.winner == "draw" then
+                                    "No card changed hands."
+
+                                else if localWinner then
+                                    "Your prize card is on its way."
+
+                                else
+                                    "The prize transfer is pending."
                 in
                 section [ class "battle-result panel" ]
                     [ div [ class "section-heading" ]
@@ -4539,6 +4854,7 @@ viewBattleResult model =
                             ++ String.fromInt (if model.battleLocalIsA then result.speedB else result.speedA)
                         )
                         ]
+                    , p [ class "muted small battle-prize-message" ] [ text prizeMessage ]
                     , div [ class "duel-results" ]
                         (List.indexedMap
                             (\index duel ->

@@ -1,4 +1,4 @@
-export const RULE_VERSION = 2;
+export const RULE_VERSION = 3;
 export const DECK_SIZE = 6;
 export const DECK_COST_CAP = 20;
 export const MAX_COPIES = 2;

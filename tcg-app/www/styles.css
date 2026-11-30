@@ -1,3 +1,35 @@
+@font-face {
+  font-family: 'Cinzel';
+  src: url('fonts/cinzel-regular.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Cinzel';
+  src: url('fonts/cinzel-bold.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'EB Garamond';
+  src: url('fonts/eb-garamond-regular.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'EB Garamond';
+  src: url('fonts/eb-garamond-bold.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
   font-family: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
@@ -2148,13 +2180,21 @@ body {
 }
 
 .card-details {
-  background: linear-gradient(180deg, #18314f, #10132f);
+  background: linear-gradient(180deg, #3b5167, #30465c);
 }
 
 .card-details h3,
 .battle-choice-copy h4,
 .trade-side h4 {
   color: #f0f3e8;
+}
+
+.card-tile .compact-stats {
+  background-color: rgba(230, 249, 175, .09);
+}
+
+.card-tile .compact-stats span {
+  color: #f2e6c6;
 }
 
 .stats-row,
@@ -2540,5 +2580,76 @@ body {
     animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
+  }
+}
+
+:root {
+  font-family: 'EB Garamond', Georgia, serif;
+}
+
+.brand h1,
+.page-heading h2,
+.panel h2,
+.panel h3,
+.section-heading h2,
+.section-heading h3,
+.battle-result h3,
+.collection-progress-heading h3 {
+  font-family: 'Cinzel', Georgia, serif;
+}
+
+button,
+input,
+select,
+.button,
+.tab-button,
+.card-title-row h3,
+.battle-choice-copy h4,
+.trade-side h4 {
+  font-family: 'EB Garamond', Georgia, serif;
+}
+
+.topbar-status-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-dot,
+.connection-indicator {
+  background: #d26f70;
+  box-shadow: 0 0 10px rgba(210, 111, 112, .42);
+}
+
+.status-dot.connected,
+.connection-indicator.connected {
+  background: #7bc98b;
+  box-shadow: 0 0 10px rgba(123, 201, 139, .5);
+}
+
+.connection-card-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.card-tile .card-title-row {
+  display: block;
+}
+
+.card-tile .card-title-row .rarity-label {
+  display: none;
+}
+
+.card-tile .card-title-row h3 {
+  font-size: clamp(7px, .75vw, 8.2px);
+  text-overflow: clip;
+}
+
+@media (max-width: 760px) {
+  .card-tile .card-title-row h3 {
+    overflow: hidden;
+    font-size: clamp(7.2px, 2vw, 8.2px);
+    letter-spacing: -.02em;
+    text-overflow: clip;
   }
 }

@@ -1353,7 +1353,7 @@
   init_dist();
 
   // src/battle.js
-  var RULE_VERSION = 2;
+  var RULE_VERSION = 3;
   var DECK_SIZE = 6;
   var DECK_COST_CAP = 20;
   var MAX_COPIES = 2;
@@ -1777,6 +1777,52 @@
           name: "Nearby player",
           connected: false,
           status: `Connection failed: ${error instanceof Error ? error.message : String(error)}`
+        });
+      }
+    });
+    app.ports.disconnectDevice.subscribe(async (deviceId) => {
+      const name = deviceNames.get(deviceId) || connectedDeviceName || peripheralDeviceName || "Nearby player";
+      const disconnectErrors = [];
+      const wasCentralPeer = connectedDeviceId === deviceId;
+      const wasPeripheralPeer = peripheralDeviceId === deviceId;
+      if (!wasCentralPeer && !wasPeripheralPeer) {
+        app.ports.connectionUpdated.send({
+          deviceId,
+          name,
+          connected: false,
+          status: "The Bluetooth connection is no longer active."
+        });
+        return;
+      }
+      if (wasCentralPeer) {
+        try {
+          await BleClient.disconnect(deviceId);
+          if (connectedDeviceId === deviceId) {
+            connectedDeviceId = null;
+            connectedDeviceName = "";
+            notifyCombinedConnection(deviceId, name, "Disconnected");
+          }
+        } catch (error) {
+          console.error("Could not disconnect from the Bluetooth player:", error);
+          disconnectErrors.push(error);
+        }
+      }
+      if (wasPeripheralPeer) {
+        try {
+          await Peripheral.disconnectPeer({ deviceId });
+        } catch (error) {
+          console.error("Could not disconnect the Bluetooth player from this device:", error);
+          disconnectErrors.push(error);
+        }
+      }
+      if (disconnectErrors.length > 0) {
+        const connected = connectedDeviceId === deviceId || peripheralDeviceId === deviceId;
+        const details = disconnectErrors.map((error) => error instanceof Error ? error.message : String(error)).join("; ");
+        app.ports.connectionUpdated.send({
+          deviceId,
+          name,
+          connected,
+          status: `Disconnect failed: ${details}`
         });
       }
     });
