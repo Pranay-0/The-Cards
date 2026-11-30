@@ -1,12 +1,12 @@
 [
-  { "name": "Shuzz the Poet", "rarity": "Common", "health": 20, "attack": 5, "defense": 3, "artUrl": "cards/shuzz_the_poet_sketch.jpeg" },
-  { "name": "River Sprite", "rarity": "Common", "health": 18, "attack": 4, "defense": 4, "artUrl": null },
-  { "name": "Stone Guard", "rarity": "Uncommon", "health": 30, "attack": 6, "defense": 8 },
-  { "name": "Wind Dancer", "rarity": "Uncommon", "health": 22, "attack": 8, "defense": 5 },
-  { "name": "Frost Warden", "rarity": "Rare", "health": 40, "attack": 12, "defense": 10 },
-  { "name": "Shadow Blade", "rarity": "Rare", "health": 35, "attack": 15, "defense": 7 },
-  { "name": "Storm Titan", "rarity": "Epic", "health": 55, "attack": 20, "defense": 15 },
-  { "name": "Void Reaper", "rarity": "Epic", "health": 50, "attack": 25, "defense": 12 },
-  { "name": "Celestial Dragon", "rarity": "Legendary", "health": 80, "attack": 35, "defense": 25 },
-  { "name": "Eternal Phoenix", "rarity": "Legendary", "health": 75, "attack": 40, "defense": 20 }
+  { "name": "Shuzz the Poet", "rarity": "Common", "health": 70, "attack": 50, "defense": 40, "specialAttack": 50, "specialDefense": 50, "speed": 70, "artUrl": "cards/shuzz_the_poet_sketch.jpeg" },
+  { "name": "River Sprite", "rarity": "Common", "health": 65, "attack": 45, "defense": 55, "specialAttack": 50, "specialDefense": 55, "speed": 60, "artUrl": null },
+  { "name": "Stone Guard", "rarity": "Uncommon", "health": 80, "attack": 50, "defense": 75, "specialAttack": 45, "specialDefense": 75, "speed": 55 },
+  { "name": "Wind Dancer", "rarity": "Uncommon", "health": 60, "attack": 65, "defense": 45, "specialAttack": 65, "specialDefense": 55, "speed": 90 },
+  { "name": "Frost Warden", "rarity": "Rare", "health": 75, "attack": 70, "defense": 75, "specialAttack": 65, "specialDefense": 75, "speed": 70 },
+  { "name": "Shadow Blade", "rarity": "Rare", "health": 60, "attack": 90, "defense": 55, "specialAttack": 80, "specialDefense": 55, "speed": 90 },
+  { "name": "Storm Titan", "rarity": "Epic", "health": 90, "attack": 85, "defense": 85, "specialAttack": 75, "specialDefense": 85, "speed": 70 },
+  { "name": "Void Reaper", "rarity": "Epic", "health": 75, "attack": 70, "defense": 65, "specialAttack": 100, "specialDefense": 70, "speed": 110 },
+  { "name": "Celestial Dragon", "rarity": "Legendary", "health": 100, "attack": 100, "defense": 90, "specialAttack": 90, "specialDefense": 90, "speed": 90 },
+  { "name": "Eternal Phoenix", "rarity": "Legendary", "health": 95, "attack": 95, "defense": 85, "specialAttack": 100, "specialDefense": 85, "speed": 100 }
 ]

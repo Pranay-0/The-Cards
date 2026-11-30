@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGatt;
 import android.bluetooth.BluetoothGattCharacteristic;
+import android.bluetooth.BluetoothGattDescriptor;
 import android.bluetooth.BluetoothGattServer;
 import android.bluetooth.BluetoothGattServerCallback;
 import android.bluetooth.BluetoothGattService;
@@ -43,10 +44,14 @@ import java.util.UUID;
 public class TcgPeripheralPlugin extends Plugin {
     private static final UUID SERVICE_UUID = UUID.fromString("0000fee1-0000-1000-8000-00805f9b34fb");
     private static final UUID CARD_CHARACTERISTIC_UUID = UUID.fromString("0000fee2-0000-1000-8000-00805f9b34fb");
+    private static final UUID CLIENT_CONFIGURATION_UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
     private static final int MAX_CARD_PAYLOAD_BYTES = 512;
 
     private BluetoothLeAdvertiser advertiser;
     private BluetoothGattServer gattServer;
+    private BluetoothGattCharacteristic cardCharacteristic;
+    private BluetoothDevice connectedPeer;
+    private BluetoothDevice notificationPeer;
     private AdvertiseCallback advertiseCallback;
     private PluginCall pendingStartCall;
 
@@ -109,10 +114,18 @@ public class TcgPeripheralPlugin extends Plugin {
         );
         BluetoothGattCharacteristic cardCharacteristic = new BluetoothGattCharacteristic(
             CARD_CHARACTERISTIC_UUID,
-            BluetoothGattCharacteristic.PROPERTY_WRITE | BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE,
+            BluetoothGattCharacteristic.PROPERTY_WRITE
+                | BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE
+                | BluetoothGattCharacteristic.PROPERTY_NOTIFY,
             BluetoothGattCharacteristic.PERMISSION_WRITE
         );
-        service.addCharacteristic(cardCharacteristic);
+        BluetoothGattDescriptor clientConfiguration = new BluetoothGattDescriptor(
+            CLIENT_CONFIGURATION_UUID,
+            BluetoothGattDescriptor.PERMISSION_READ | BluetoothGattDescriptor.PERMISSION_WRITE
+        );
+        cardCharacteristic.addDescriptor(clientConfiguration);
+        this.cardCharacteristic = cardCharacteristic;
+        service.addCharacteristic(this.cardCharacteristic);
 
         if (!gattServer.addService(service)) {
             failStart("Could not register the card trading service.");
@@ -165,12 +178,103 @@ public class TcgPeripheralPlugin extends Plugin {
         }
 
         @Override
+        public void onDescriptorWriteRequest(
+            BluetoothDevice device,
+            int requestId,
+            BluetoothGattDescriptor descriptor,
+            boolean preparedWrite,
+            boolean responseNeeded,
+            int offset,
+            byte[] value
+        ) {
+            if (!CLIENT_CONFIGURATION_UUID.equals(descriptor.getUuid())
+                || preparedWrite
+                || offset != 0
+                || value == null) {
+                if (responseNeeded && gattServer != null) {
+                    gattServer.sendResponse(device, requestId, BluetoothGatt.GATT_INVALID_ATTRIBUTE_LENGTH, offset, null);
+                }
+                return;
+            }
+
+            if (java.util.Arrays.equals(value, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)) {
+                notificationPeer = device;
+            } else if (java.util.Arrays.equals(value, BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE)) {
+                if (device.equals(notificationPeer)) {
+                    notificationPeer = null;
+                }
+            } else {
+                if (responseNeeded && gattServer != null) {
+                    gattServer.sendResponse(device, requestId, BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED, offset, null);
+                }
+                return;
+            }
+
+            if (responseNeeded && gattServer != null) {
+                gattServer.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, null);
+            }
+        }
+
+        @Override
         public void onConnectionStateChange(BluetoothDevice device, int status, int newState) {
             if (status != BluetoothGatt.GATT_SUCCESS) {
                 android.util.Log.w("TcgPeripheral", "GATT connection state changed with status " + status);
             }
+            if (newState == android.bluetooth.BluetoothProfile.STATE_CONNECTED) {
+                connectedPeer = device;
+                JSObject event = new JSObject();
+                event.put("deviceId", device.getAddress());
+                event.put("name", device.getName() == null ? "Nearby player" : device.getName());
+                event.put("connected", true);
+                event.put("status", "Connected via Bluetooth host");
+                notifyListeners("peerConnectionUpdated", event);
+            } else if (newState == android.bluetooth.BluetoothProfile.STATE_DISCONNECTED) {
+                if (device.equals(connectedPeer)) {
+                    connectedPeer = null;
+                }
+                if (device.equals(notificationPeer)) {
+                    notificationPeer = null;
+                }
+                JSObject event = new JSObject();
+                event.put("deviceId", device.getAddress());
+                event.put("name", device.getName() == null ? "Nearby player" : device.getName());
+                event.put("connected", false);
+                event.put("status", "Disconnected");
+                notifyListeners("peerConnectionUpdated", event);
+            }
         }
     };
+
+    @PluginMethod
+    public void notifyPeer(PluginCall call) {
+        String value = call.getString("value");
+        BluetoothGattServer server = gattServer;
+        BluetoothGattCharacteristic characteristic = cardCharacteristic;
+        BluetoothDevice device = notificationPeer;
+        if (value == null || server == null || characteristic == null || device == null) {
+            call.reject("No Bluetooth player is connected and subscribed for replies.");
+            return;
+        }
+
+        byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length > MAX_CARD_PAYLOAD_BYTES) {
+            call.reject("Bluetooth message exceeds the 512-byte limit.");
+            return;
+        }
+
+        boolean accepted;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            accepted = server.notifyCharacteristicChanged(device, characteristic, false, bytes) == BluetoothGatt.GATT_SUCCESS;
+        } else {
+            characteristic.setValue(bytes);
+            accepted = server.notifyCharacteristicChanged(device, characteristic, false);
+        }
+        if (accepted) {
+            call.resolve();
+        } else {
+            call.reject("Bluetooth notification could not be queued.");
+        }
+    }
 
     private void startLeAdvertising() {
         if (advertiser == null || pendingStartCall == null) {
@@ -223,6 +327,9 @@ public class TcgPeripheralPlugin extends Plugin {
             advertiser.stopAdvertising(advertiseCallback);
         }
         advertiseCallback = null;
+        connectedPeer = null;
+        notificationPeer = null;
+        cardCharacteristic = null;
         if (gattServer != null) {
             gattServer.close();
             gattServer = null;

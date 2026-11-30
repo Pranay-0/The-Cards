@@ -5124,9 +5124,9 @@ var $elm$core$Result$toMaybe = function (result) {
 var $author$project$Main$CardsTab = {$: 'CardsTab'};
 var $author$project$Main$Epic = {$: 'Epic'};
 var $author$project$Main$Rare = {$: 'Rare'};
-var $author$project$Main$Stats = F3(
-	function (health, attack, defense) {
-		return {attack: attack, health: health, defense: defense};
+var $author$project$Main$Stats = F6(
+	function (health, attack, defense, specialAttack, specialDefense, speed) {
+		return {speed: speed, attack: attack, health: health, defense: defense, specialAttack: specialAttack, specialDefense: specialDefense};
 	});
 var $author$project$Main$Common = {$: 'Common'};
 var $author$project$Main$Uncommon = {$: 'Uncommon'};
@@ -5141,63 +5141,64 @@ var $author$project$Main$cardPool = _List_fromArray(
 		$author$project$Main$CardTemplate,
 		'Ember Whelp',
 		$author$project$Main$Common,
-		A3($author$project$Main$Stats, 20, 5, 3),
+		A6($author$project$Main$Stats, 70, 50, 40, 50, 50, 70),
 		$elm$core$Maybe$Nothing),
 		A4(
 		$author$project$Main$CardTemplate,
 		'River Sprite',
 		$author$project$Main$Common,
-		A3($author$project$Main$Stats, 18, 4, 4),
+		A6($author$project$Main$Stats, 65, 45, 55, 50, 55, 60),
 		$elm$core$Maybe$Nothing),
 		A4(
 		$author$project$Main$CardTemplate,
 		'Stone Guard',
 		$author$project$Main$Uncommon,
-		A3($author$project$Main$Stats, 30, 6, 8),
+		A6($author$project$Main$Stats, 80, 50, 75, 45, 75, 55),
 		$elm$core$Maybe$Nothing),
 		A4(
 		$author$project$Main$CardTemplate,
 		'Wind Dancer',
 		$author$project$Main$Uncommon,
-		A3($author$project$Main$Stats, 22, 8, 5),
+		A6($author$project$Main$Stats, 60, 65, 45, 65, 55, 90),
 		$elm$core$Maybe$Nothing),
 		A4(
 		$author$project$Main$CardTemplate,
 		'Frost Warden',
 		$author$project$Main$Rare,
-		A3($author$project$Main$Stats, 40, 12, 10),
+		A6($author$project$Main$Stats, 75, 70, 75, 65, 75, 70),
 		$elm$core$Maybe$Nothing),
 		A4(
 		$author$project$Main$CardTemplate,
 		'Shadow Blade',
 		$author$project$Main$Rare,
-		A3($author$project$Main$Stats, 35, 15, 7),
+		A6($author$project$Main$Stats, 60, 90, 55, 80, 55, 90),
 		$elm$core$Maybe$Nothing),
 		A4(
 		$author$project$Main$CardTemplate,
 		'Storm Titan',
 		$author$project$Main$Epic,
-		A3($author$project$Main$Stats, 55, 20, 15),
+		A6($author$project$Main$Stats, 90, 85, 85, 75, 85, 70),
 		$elm$core$Maybe$Nothing),
 		A4(
 		$author$project$Main$CardTemplate,
 		'Void Reaper',
 		$author$project$Main$Epic,
-		A3($author$project$Main$Stats, 50, 25, 12),
+		A6($author$project$Main$Stats, 75, 70, 65, 100, 70, 110),
 		$elm$core$Maybe$Nothing),
 		A4(
 		$author$project$Main$CardTemplate,
 		'Celestial Dragon',
 		$author$project$Main$Legendary,
-		A3($author$project$Main$Stats, 80, 35, 25),
+		A6($author$project$Main$Stats, 100, 100, 90, 90, 90, 90),
 		$elm$core$Maybe$Nothing),
 		A4(
 		$author$project$Main$CardTemplate,
 		'Eternal Phoenix',
 		$author$project$Main$Legendary,
-		A3($author$project$Main$Stats, 75, 40, 20),
+		A6($author$project$Main$Stats, 95, 95, 85, 100, 85, 100),
 		$elm$core$Maybe$Nothing)
 	]);
+var $author$project$Main$BattleIdle = {$: 'BattleIdle'};
 var $elm$json$Json$Decode$map = _Json_map1;
 var $author$project$Main$Card = F5(
 	function (id, name, rarity, stats, artUrl) {
@@ -5216,12 +5217,47 @@ var $elm$json$Json$Decode$nullable = function (decoder) {
 			]));
 };
 var $elm$json$Json$Decode$map3 = _Json_map3;
-var $author$project$Main$statsDecoder = A4(
-	$elm$json$Json$Decode$map3,
-	$author$project$Main$Stats,
-	A2($elm$json$Json$Decode$field, 'health', $elm$json$Json$Decode$int),
-	A2($elm$json$Json$Decode$field, 'attack', $elm$json$Json$Decode$int),
-	A2($elm$json$Json$Decode$field, 'defense', $elm$json$Json$Decode$int));
+var $elm$json$Json$Decode$andThen = _Json_andThen;
+var $author$project$Main$statsDecoder = A2(
+	$elm$json$Json$Decode$andThen,
+	function (_v0) {
+		var health = _v0.a;
+		var attack = _v0.b;
+		var defense = _v0.c;
+		return A4(
+			$elm$json$Json$Decode$map3,
+			A3($author$project$Main$Stats, health, attack, defense),
+			$elm$json$Json$Decode$oneOf(
+				_List_fromArray(
+					[
+						A2($elm$json$Json$Decode$field, 'specialAttack', $elm$json$Json$Decode$int),
+						$elm$json$Json$Decode$succeed(
+						A2($elm$core$Basics$max, 10, attack))
+					])),
+			$elm$json$Json$Decode$oneOf(
+				_List_fromArray(
+					[
+						A2($elm$json$Json$Decode$field, 'specialDefense', $elm$json$Json$Decode$int),
+						$elm$json$Json$Decode$succeed(
+						A2($elm$core$Basics$max, 10, defense))
+					])),
+			$elm$json$Json$Decode$oneOf(
+				_List_fromArray(
+					[
+						A2($elm$json$Json$Decode$field, 'speed', $elm$json$Json$Decode$int),
+						$elm$json$Json$Decode$succeed(
+						A2($elm$core$Basics$max, 10, ((attack + defense) / 2) | 0))
+					])));
+	},
+	A4(
+		$elm$json$Json$Decode$map3,
+		F3(
+			function (health, attack, defense) {
+				return _Utils_Tuple3(health, attack, defense);
+			}),
+		A2($elm$json$Json$Decode$field, 'health', $elm$json$Json$Decode$int),
+		A2($elm$json$Json$Decode$field, 'attack', $elm$json$Json$Decode$int),
+		A2($elm$json$Json$Decode$field, 'defense', $elm$json$Json$Decode$int)));
 var $author$project$Main$rarityFromString = function (value) {
 	switch (value) {
 		case 'Uncommon':
@@ -5276,7 +5312,6 @@ var $elm$core$Result$withDefault = F2(
 	});
 var $elm$json$Json$Decode$map4 = _Json_map4;
 var $elm$json$Json$Decode$fail = _Json_fail;
-var $elm$json$Json$Decode$andThen = _Json_andThen;
 var $author$project$Main$rarityDecoder = A2(
 	$elm$json$Json$Decode$andThen,
 	function (value) {
@@ -5301,12 +5336,7 @@ var $author$project$Main$cardTemplateDecoder = A5(
 	$author$project$Main$CardTemplate,
 	A2($elm$json$Json$Decode$field, 'name', $elm$json$Json$Decode$string),
 	A2($elm$json$Json$Decode$field, 'rarity', $author$project$Main$rarityDecoder),
-	A4(
-		$elm$json$Json$Decode$map3,
-		$author$project$Main$Stats,
-		A2($elm$json$Json$Decode$field, 'health', $elm$json$Json$Decode$int),
-		A2($elm$json$Json$Decode$field, 'attack', $elm$json$Json$Decode$int),
-		A2($elm$json$Json$Decode$field, 'defense', $elm$json$Json$Decode$int)),
+	$author$project$Main$statsDecoder,
 	$elm$json$Json$Decode$oneOf(
 		_List_fromArray(
 			[
@@ -5316,11 +5346,51 @@ var $author$project$Main$cardTemplateDecoder = A5(
 				$elm$json$Json$Decode$nullable($elm$json$Json$Decode$string)),
 				$elm$json$Json$Decode$succeed($elm$core$Maybe$Nothing)
 			])));
+var $author$project$Main$PendingCardTransfer = F3(
+	function (transactionId, peerId, card) {
+		return {card: card, peerId: peerId, transactionId: transactionId};
+	});
+var $author$project$Main$pendingTransferDecoder = A4(
+	$elm$json$Json$Decode$map3,
+	$author$project$Main$PendingCardTransfer,
+	A2($elm$json$Json$Decode$field, 'transactionId', $elm$json$Json$Decode$string),
+	A2($elm$json$Json$Decode$field, 'peerId', $elm$json$Json$Decode$string),
+	A2($elm$json$Json$Decode$field, 'card', $author$project$Main$cardDecoder));
 var $author$project$Main$decodeSavedState = function (value) {
+	var receivedTradeTransactions = A2(
+		$elm$core$Result$withDefault,
+		_List_Nil,
+		A2(
+			$elm$json$Json$Decode$decodeValue,
+			A2(
+				$elm$json$Json$Decode$field,
+				'receivedTradeTransactions',
+				$elm$json$Json$Decode$list($elm$json$Json$Decode$string)),
+			value));
+	var receivedPrizeTransactions = A2(
+		$elm$core$Result$withDefault,
+		_List_Nil,
+		A2(
+			$elm$json$Json$Decode$decodeValue,
+			A2(
+				$elm$json$Json$Decode$field,
+				'receivedPrizeTransactions',
+				$elm$json$Json$Decode$list($elm$json$Json$Decode$string)),
+			value));
 	var catalogErrorFromFlags = $elm$core$Result$toMaybe(
 		A2(
 			$elm$json$Json$Decode$decodeValue,
 			A2($elm$json$Json$Decode$field, 'catalogError', $elm$json$Json$Decode$string),
+			value));
+	var battleSelection = A2(
+		$elm$core$Result$withDefault,
+		_List_Nil,
+		A2(
+			$elm$json$Json$Decode$decodeValue,
+			A2(
+				$elm$json$Json$Decode$field,
+				'battleSelection',
+				$elm$json$Json$Decode$list($elm$json$Json$Decode$string)),
 			value));
 	var catalogResult = A2(
 		$elm$json$Json$Decode$decodeValue,
@@ -5360,6 +5430,26 @@ var $author$project$Main$decodeSavedState = function (value) {
 			$elm$json$Json$Decode$decodeValue,
 			A2($elm$json$Json$Decode$field, 'lastDrawTime', $elm$json$Json$Decode$int),
 			value));
+	var tradeOutbox = A2(
+		$elm$core$Result$withDefault,
+		_List_Nil,
+		A2(
+			$elm$json$Json$Decode$decodeValue,
+			A2(
+				$elm$json$Json$Decode$field,
+				'tradeOutbox',
+				$elm$json$Json$Decode$list($author$project$Main$pendingTransferDecoder)),
+			value));
+	var prizeOutbox = A2(
+		$elm$core$Result$withDefault,
+		_List_Nil,
+		A2(
+			$elm$json$Json$Decode$decodeValue,
+			A2(
+				$elm$json$Json$Decode$field,
+				'prizeOutbox',
+				$elm$json$Json$Decode$list($author$project$Main$pendingTransferDecoder)),
+			value));
 	var collection = A2(
 		$elm$core$Result$withDefault,
 		_List_Nil,
@@ -5393,18 +5483,43 @@ var $author$project$Main$decodeSavedState = function (value) {
 		sortOrder: 'newest',
 		collection: collection,
 		nextCardId: A2($elm$core$Basics$max, 0, nextCardId),
+		battleError: '',
+		battlePhase: $author$project$Main$BattleIdle,
 		cardCatalog: catalog,
 		currentTime: 0,
 		drawPending: false,
+		prizeOutbox: prizeOutbox,
+		tradeOutbox: tradeOutbox,
+		battlePeerId: $elm$core$Maybe$Nothing,
+		battleResult: $elm$core$Maybe$Nothing,
 		catalogError: catalogError,
 		lastDrawTime: A2($elm$core$Basics$max, 0, lastDrawTime),
 		rarityFilter: $elm$core$Maybe$Nothing,
+		battleLocalIsA: false,
 		pendingTradeId: $elm$core$Maybe$Nothing,
 		selectedCardId: $elm$core$Maybe$Nothing,
+		battleFinalized: false,
+		battleLocalSeed: $elm$core$Maybe$Nothing,
+		battleSelection: battleSelection,
 		connectedDevice: $elm$core$Maybe$Nothing,
+		battleLocalNonce: $elm$core$Maybe$Nothing,
+		battleRemoteSeed: $elm$core$Maybe$Nothing,
 		connectionStatus: 'Not connected',
 		advertisingStatus: 'Starting broadcast...',
-		discoveredDevices: _List_Nil
+		battleLocalCommit: $elm$core$Maybe$Nothing,
+		battleRemoteNonce: $elm$core$Maybe$Nothing,
+		battleRemoteOrder: _List_Nil,
+		discoveredDevices: _List_Nil,
+		battleOpponentDeck: _List_Nil,
+		battleRemoteCommit: $elm$core$Maybe$Nothing,
+		battleRemoteReveal: $elm$core$Maybe$Nothing,
+		battleResolveStarted: false,
+		battleLocalResultHash: $elm$core$Maybe$Nothing,
+		battleLocalRevealSent: false,
+		battleRemoteResultHash: $elm$core$Maybe$Nothing,
+		battleRevealCheckPending: false,
+		receivedPrizeTransactions: receivedPrizeTransactions,
+		receivedTradeTransactions: receivedTradeTransactions
 	};
 };
 var $elm$json$Json$Encode$null = _Json_encodeNull;
@@ -6684,36 +6799,157 @@ var $author$project$Main$viewCardsPage = F4(
 						]))
 				]));
 	});
-var $author$project$Main$viewBattlePage = A2(
-	$elm$html$Html$section,
-	_List_fromArray(
-		[
-			$elm$html$Html$Attributes$class('page-content battle-page')
-		]),
-	_List_fromArray(
-		[
-			A2(
-			$elm$html$Html$p,
-			_List_fromArray(
-				[
-					$elm$html$Html$Attributes$class('eyebrow')
-				]),
-			_List_fromArray(
-				[
-					$elm$html$Html$text('COMING SOON')
-				])),
-			A2(
-			$elm$html$Html$h2,
+var $elm$core$List$sum = function (numbers) {
+	return A3($elm$core$List$foldl, $elm$core$Basics$add, 0, numbers);
+};
+var $author$project$Main$BattleWon = {$: 'BattleWon'};
+var $author$project$Main$BattleLost = {$: 'BattleLost'};
+var $elm$core$List$head = function (list) {
+	if (list.b) {
+		var x = list.a;
+		var xs = list.b;
+		return $elm$core$Maybe$Just(x);
+	} else {
+		return $elm$core$Maybe$Nothing;
+	}
+};
+var $elm$core$List$maybeCons = F3(
+	function (f, mx, xs) {
+		var _v0 = f(mx);
+		if (_v0.$ === 'Just') {
+			var x = _v0.a;
+			return A2($elm$core$List$cons, x, xs);
+		} else {
+			return xs;
+		}
+	});
+var $elm$core$List$filterMap = F2(
+	function (f, xs) {
+		return A3(
+			$elm$core$List$foldr,
+			$elm$core$List$maybeCons(f),
 			_List_Nil,
+			xs);
+	});
+var $author$project$Main$battleCardFrom = function (card) {
+	return {id: card.id, name: card.name, stats: card.stats, rarity: card.rarity};
+};
+var $author$project$Main$battleDeck = function (model) {
+	return A2(
+		$elm$core$List$filterMap,
+		function (cardId) {
+			return A2(
+				$elm$core$Maybe$map,
+				$author$project$Main$battleCardFrom,
+				$elm$core$List$head(
+					A2(
+						$elm$core$List$filter,
+						function (card) {
+							return _Utils_eq(card.id, cardId);
+						},
+						model.collection)));
+		},
+		model.battleSelection);
+};
+var $author$project$Main$rarityCost = function (rarity) {
+	switch (rarity.$) {
+		case 'Common':
+			return 1;
+		case 'Uncommon':
+			return 2;
+		case 'Rare':
+			return 3;
+		case 'Epic':
+			return 5;
+		default:
+			return 8;
+	}
+};
+var $author$project$Main$BattleDrawn = {$: 'BattleDrawn'};
+var $author$project$Main$StartBattle = {$: 'StartBattle'};
+var $author$project$Main$battleLocked = function (model) {
+	var _v0 = model.battlePhase;
+	switch (_v0.$) {
+		case 'BattleCommitted':
+			return true;
+		case 'BattleRevealing':
+			return true;
+		case 'BattleResolving':
+			return true;
+		case 'BattleWaitingForResult':
+			return true;
+		case 'BattleWaitingForPrize':
+			return true;
+		default:
+			return false;
+	}
+};
+var $author$project$Main$BattleAborted = {$: 'BattleAborted'};
+var $author$project$Main$BattlePreparing = {$: 'BattlePreparing'};
+var $author$project$Main$battlePhaseLabel = function (phase) {
+	switch (phase.$) {
+		case 'BattleIdle':
+			return 'Ready when you are';
+		case 'BattlePreparing':
+			return 'Creating a secure seed commitment...';
+		case 'BattleCommitted':
+			return 'Waiting for both deck commitments';
+		case 'BattleRevealing':
+			return 'Verifying the revealed slot orders';
+		case 'BattleResolving':
+			return 'Resolving six seeded duels';
+		case 'BattleWaitingForResult':
+			return 'Waiting for the opponent\u0027s result check';
+		case 'BattleWaitingForPrize':
+			return 'Victory verified · waiting for the prize';
+		case 'BattleWon':
+			return 'Victory · prize received';
+		case 'BattleLost':
+			return 'Defeat · prize queued for delivery';
+		case 'BattleDrawn':
+			return 'Draw · no card changed hands';
+		default:
+			return 'Battle stopped safely';
+	}
+};
+var $elm$core$List$drop = F2(
+	function (n, list) {
+		drop:
+		while (true) {
+			if (n <= 0) {
+				return list;
+			} else {
+				if (!list.b) {
+					return list;
+				} else {
+					var x = list.a;
+					var xs = list.b;
+					var $temp$n = n - 1,
+						$temp$list = xs;
+					n = $temp$n;
+					list = $temp$list;
+					continue drop;
+				}
+			}
+		}
+	});
+var $elm$html$Html$strong = _VirtualDom_node('strong');
+var $elm$core$String$fromFloat = _String_fromNumber;
+var $author$project$Main$viewBattleResult = function (model) {
+	var _v0 = model.battleResult;
+	if (_v0.$ === 'Nothing') {
+		return $elm$html$Html$text('');
+	} else {
+		var result = _v0.a;
+		var localDeckCards = $author$project$Main$battleDeck(model);
+		var opponentScore = model.battleLocalIsA ? result.scoreB : result.scoreA;
+		var localWinner = ((result.winner === 'A') && model.battleLocalIsA) || ((result.winner === 'B') && (!model.battleLocalIsA));
+		var localScore = model.battleLocalIsA ? result.scoreA : result.scoreB;
+		return A2(
+			$elm$html$Html$section,
 			_List_fromArray(
 				[
-					$elm$html$Html$text('Battle')
-				])),
-			A2(
-			$elm$html$Html$div,
-			_List_fromArray(
-				[
-					$elm$html$Html$Attributes$class('panel battle-panel')
+					$elm$html$Html$Attributes$class('battle-result panel')
 				]),
 			_List_fromArray(
 				[
@@ -6721,31 +6957,852 @@ var $author$project$Main$viewBattlePage = A2(
 					$elm$html$Html$div,
 					_List_fromArray(
 						[
-							$elm$html$Html$Attributes$class('battle-mark')
+							$elm$html$Html$Attributes$class('section-heading')
 						]),
 					_List_fromArray(
 						[
-							$elm$html$Html$text('⚔')
-						])),
-					A2(
-					$elm$html$Html$h3,
-					_List_Nil,
-					_List_fromArray(
-						[
-							$elm$html$Html$text('Battle mode is a work in progress')
+							A2(
+							$elm$html$Html$div,
+							_List_Nil,
+							_List_fromArray(
+								[
+									A2(
+									$elm$html$Html$p,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('eyebrow')
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text('VERIFIED BATTLE RESULT')
+										])),
+									A2(
+									$elm$html$Html$h3,
+									_List_Nil,
+									_List_fromArray(
+										[
+											$elm$html$Html$text(
+											(result.winner === 'draw') ? 'A hard-fought draw' : (localWinner ? 'Victory' : 'Defeat'))
+										]))
+								])),
+							A2(
+							$elm$html$Html$span,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('battle-score')
+								]),
+							_List_fromArray(
+								[
+									$elm$html$Html$text(
+									$elm$core$String$fromFloat(localScore) + (' — ' + $elm$core$String$fromFloat(opponentScore)))
+								]))
 						])),
 					A2(
 					$elm$html$Html$p,
 					_List_fromArray(
 						[
-							$elm$html$Html$Attributes$class('muted')
+							$elm$html$Html$Attributes$class('muted small')
 						]),
 					_List_fromArray(
 						[
-							$elm$html$Html$text('Fair battle rules are still being designed. Your cards and stats are ready to use once the rules are settled.')
-						]))
-				]))
-		]));
+							$elm$html$Html$text(
+							'Team speed: ' + ($elm$core$String$fromInt(
+								model.battleLocalIsA ? result.speedA : result.speedB) + (' vs ' + $elm$core$String$fromInt(
+								model.battleLocalIsA ? result.speedB : result.speedA))))
+						])),
+					A2(
+					$elm$html$Html$div,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class('duel-results')
+						]),
+					A2(
+						$elm$core$List$indexedMap,
+						F2(
+							function (index, duel) {
+								var localDuelWon = ((duel.winner === 'A') && model.battleLocalIsA) || ((duel.winner === 'B') && (!model.battleLocalIsA));
+								var opponentHp = model.battleLocalIsA ? duel.hpB : duel.hpA;
+								var duelLabel = (duel.winner === 'draw') ? 'Draw' : (localDuelWon ? 'Win' : 'Loss');
+								var cardName = A2(
+									$elm$core$Maybe$withDefault,
+									'Slot ' + $elm$core$String$fromInt(index + 1),
+									A2(
+										$elm$core$Maybe$map,
+										function ($) {
+											return $.name;
+										},
+										$elm$core$List$head(
+											A2($elm$core$List$drop, index, localDeckCards))));
+								var localHp = model.battleLocalIsA ? duel.hpA : duel.hpB;
+								return A2(
+									$elm$html$Html$div,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class(
+											'duel-result duel-' + $elm$core$String$toLower(duelLabel))
+										]),
+									_List_fromArray(
+										[
+											A2(
+											$elm$html$Html$span,
+											_List_fromArray(
+												[
+													$elm$html$Html$Attributes$class('duel-slot')
+												]),
+											_List_fromArray(
+												[
+													$elm$html$Html$text(
+													$elm$core$String$fromInt(index + 1))
+												])),
+											A2(
+											$elm$html$Html$div,
+											_List_fromArray(
+												[
+													$elm$html$Html$Attributes$class('duel-result-copy')
+												]),
+											_List_fromArray(
+												[
+													A2(
+													$elm$html$Html$strong,
+													_List_Nil,
+													_List_fromArray(
+														[
+															$elm$html$Html$text(cardName)
+														])),
+													A2(
+													$elm$html$Html$span,
+													_List_Nil,
+													_List_fromArray(
+														[
+															$elm$html$Html$text(
+															duelLabel + (' · ' + ($elm$core$String$fromInt(duel.rounds) + ' rounds')))
+														]))
+												])),
+											A2(
+											$elm$html$Html$span,
+											_List_fromArray(
+												[
+													$elm$html$Html$Attributes$class('duel-hp')
+												]),
+											_List_fromArray(
+												[
+													$elm$html$Html$text(
+													$elm$core$String$fromInt(localHp) + (' : ' + ($elm$core$String$fromInt(opponentHp) + ' HP')))
+												]))
+										]));
+							}),
+						result.duels))
+				]));
+	}
+};
+var $elm$core$Basics$neq = _Utils_notEqual;
+var $elm$core$List$any = F2(
+	function (isOkay, list) {
+		any:
+		while (true) {
+			if (!list.b) {
+				return false;
+			} else {
+				var x = list.a;
+				var xs = list.b;
+				if (isOkay(x)) {
+					return true;
+				} else {
+					var $temp$isOkay = isOkay,
+						$temp$list = xs;
+					isOkay = $temp$isOkay;
+					list = $temp$list;
+					continue any;
+				}
+			}
+		}
+	});
+var $elm$core$List$member = F2(
+	function (x, xs) {
+		return A2(
+			$elm$core$List$any,
+			function (a) {
+				return _Utils_eq(a, x);
+			},
+			xs);
+	});
+var $elm$core$List$append = F2(
+	function (xs, ys) {
+		if (!ys.b) {
+			return xs;
+		} else {
+			return A3($elm$core$List$foldr, $elm$core$List$cons, ys, xs);
+		}
+	});
+var $elm$core$List$concat = function (lists) {
+	return A3($elm$core$List$foldr, $elm$core$List$append, _List_Nil, lists);
+};
+var $elm$core$List$concatMap = F2(
+	function (f, list) {
+		return $elm$core$List$concat(
+			A2($elm$core$List$map, f, list));
+	});
+var $elm$core$Basics$composeL = F3(
+	function (g, f, x) {
+		return g(
+			f(x));
+	});
+var $elm$core$List$all = F2(
+	function (isOkay, list) {
+		return !A2(
+			$elm$core$List$any,
+			A2($elm$core$Basics$composeL, $elm$core$Basics$not, isOkay),
+			list);
+	});
+var $author$project$Main$statsAsList = function (stats) {
+	return _List_fromArray(
+		[stats.health, stats.attack, stats.defense, stats.specialAttack, stats.specialDefense, stats.speed]);
+};
+var $author$project$Main$rarityStatBudget = function (rarity) {
+	switch (rarity.$) {
+		case 'Common':
+			return 330;
+		case 'Uncommon':
+			return 380;
+		case 'Rare':
+			return 430;
+		case 'Epic':
+			return 490;
+		default:
+			return 560;
+	}
+};
+var $author$project$Main$validateBattleCard = function (card) {
+	var stats = $author$project$Main$statsAsList(card.stats);
+	return (!A2(
+		$elm$core$List$all,
+		function (stat) {
+			return (stat >= 10) && (stat <= 150);
+		},
+		stats)) ? _List_fromArray(
+		[card.name + ' has a stat outside 10–150.']) : ((_Utils_cmp(
+		$elm$core$List$sum(stats),
+		$author$project$Main$rarityStatBudget(card.rarity)) > 0) ? _List_fromArray(
+		[card.name + ' exceeds its rarity stat budget.']) : _List_Nil);
+};
+var $author$project$Main$validateBattleDeck = function (deck) {
+	var sizeErrors = ($elm$core$List$length(deck) !== 6) ? _List_fromArray(
+		['Choose exactly six cards.']) : _List_Nil;
+	var cardErrors = A2($elm$core$List$concatMap, $author$project$Main$validateBattleCard, deck);
+	var copies = A3(
+		$elm$core$List$foldl,
+		F2(
+			function (card, names) {
+				return A2($elm$core$List$member, card.name, names) ? names : A2($elm$core$List$cons, card.name, names);
+			}),
+		_List_Nil,
+		deck);
+	var copyErrors = A2(
+		$elm$core$List$filterMap,
+		function (name) {
+			return ($elm$core$List$length(
+				A2(
+					$elm$core$List$filter,
+					function (card) {
+						return _Utils_eq(card.name, name);
+					},
+					deck)) > 2) ? $elm$core$Maybe$Just(name + ' appears more than twice.') : $elm$core$Maybe$Nothing;
+		},
+		copies);
+	var cost = $elm$core$List$sum(
+		A2(
+			$elm$core$List$map,
+			A2(
+				$elm$core$Basics$composeR,
+				function ($) {
+					return $.rarity;
+				},
+				$author$project$Main$rarityCost),
+			deck));
+	var costErrors = (cost > 20) ? _List_fromArray(
+		[
+			'Deck cost ' + ($elm$core$String$fromInt(cost) + ' exceeds the 20-point cap.')
+		]) : _List_Nil;
+	return _Utils_ap(
+		sizeErrors,
+		_Utils_ap(
+			costErrors,
+			_Utils_ap(copyErrors, cardErrors)));
+};
+var $elm$html$Html$h4 = _VirtualDom_node('h4');
+var $elm$core$Tuple$pair = F2(
+	function (a, b) {
+		return _Utils_Tuple2(a, b);
+	});
+var $elm$html$Html$article = _VirtualDom_node('article');
+var $author$project$Main$MoveBattleCard = F2(
+	function (a, b) {
+		return {$: 'MoveBattleCard', a: a, b: b};
+	});
+var $author$project$Main$ToggleBattleCard = function (a) {
+	return {$: 'ToggleBattleCard', a: a};
+};
+var $author$project$Main$viewBattleCardChoice = F2(
+	function (model, card) {
+		var selectedIndex = $elm$core$List$head(
+			A2(
+				$elm$core$List$filter,
+				function (_v2) {
+					var id = _v2.b;
+					return _Utils_eq(id, card.id);
+				},
+				A2($elm$core$List$indexedMap, $elm$core$Tuple$pair, model.battleSelection)));
+		var isSelected = !_Utils_eq(selectedIndex, $elm$core$Maybe$Nothing);
+		var unavailable = (!isSelected) && ($elm$core$List$length(model.battleSelection) >= 6);
+		return A2(
+			$elm$html$Html$article,
+			_List_fromArray(
+				[
+					$elm$html$Html$Attributes$class(
+					(isSelected ? 'battle-choice selected ' : 'battle-choice ') + ('rarity-' + $elm$core$String$toLower(
+						$author$project$Main$rarityToString(card.rarity))))
+				]),
+			_List_fromArray(
+				[
+					A2(
+					$elm$html$Html$button,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class('battle-choice-main'),
+							$elm$html$Html$Events$onClick(
+							$author$project$Main$ToggleBattleCard(card.id)),
+							$elm$html$Html$Attributes$disabled(
+							$author$project$Main$battleLocked(model) || unavailable)
+						]),
+					_List_fromArray(
+						[
+							isSelected ? A2(
+							$elm$html$Html$span,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('battle-slot-number')
+								]),
+							_List_fromArray(
+								[
+									$elm$html$Html$text(
+									$elm$core$String$fromInt(
+										1 + A2(
+											$elm$core$Maybe$withDefault,
+											_Utils_Tuple2(0, ''),
+											selectedIndex).a))
+								])) : A2(
+							$elm$html$Html$span,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('battle-choice-mark')
+								]),
+							_List_fromArray(
+								[
+									$elm$html$Html$text('+')
+								])),
+							A2(
+							$elm$html$Html$div,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('battle-choice-copy')
+								]),
+							_List_fromArray(
+								[
+									A2(
+									$elm$html$Html$h4,
+									_List_Nil,
+									_List_fromArray(
+										[
+											$elm$html$Html$text(card.name)
+										])),
+									A2(
+									$elm$html$Html$span,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('rarity-label')
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text(
+											$author$project$Main$rarityToString(card.rarity) + (' · ' + ($elm$core$String$fromInt(
+												$author$project$Main$rarityCost(card.rarity)) + ' cost')))
+										])),
+									A2(
+									$elm$html$Html$span,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('battle-choice-stats')
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text(
+											'HP ' + ($elm$core$String$fromInt(card.stats.health) + (' · ATK ' + ($elm$core$String$fromInt(card.stats.attack) + (' · DEF ' + ($elm$core$String$fromInt(card.stats.defense) + (' · SPA ' + ($elm$core$String$fromInt(card.stats.specialAttack) + (' · SPDEF ' + ($elm$core$String$fromInt(card.stats.specialDefense) + (' · SPE ' + $elm$core$String$fromInt(card.stats.speed))))))))))))
+										]))
+								]))
+						])),
+					function () {
+					if (selectedIndex.$ === 'Nothing') {
+						return $elm$html$Html$text('');
+					} else {
+						var _v1 = selectedIndex.a;
+						var index = _v1.a;
+						return A2(
+							$elm$html$Html$div,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('battle-order-actions')
+								]),
+							_List_fromArray(
+								[
+									A2(
+									$elm$html$Html$button,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('order-button'),
+											$elm$html$Html$Events$onClick(
+											A2($author$project$Main$MoveBattleCard, card.id, -1)),
+											$elm$html$Html$Attributes$disabled(
+											$author$project$Main$battleLocked(model) || (!index)),
+											$elm$html$Html$Attributes$title('Move this card earlier')
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text('↑')
+										])),
+									A2(
+									$elm$html$Html$button,
+									_List_fromArray(
+										[
+											$elm$html$Html$Attributes$class('order-button'),
+											$elm$html$Html$Events$onClick(
+											A2($author$project$Main$MoveBattleCard, card.id, 1)),
+											$elm$html$Html$Attributes$disabled(
+											$author$project$Main$battleLocked(model) || _Utils_eq(
+												index,
+												$elm$core$List$length(model.battleSelection) - 1)),
+											$elm$html$Html$Attributes$title('Move this card later')
+										]),
+									_List_fromArray(
+										[
+											$elm$html$Html$text('↓')
+										]))
+								]));
+					}
+				}()
+				]));
+	});
+var $author$project$Main$battlePhaseDescription = function (model) {
+	var _v0 = model.battlePhase;
+	switch (_v0.$) {
+		case 'BattleIdle':
+			return 'No battle is active. Both devices must be connected and use the same rule version.';
+		case 'BattlePreparing':
+			return 'Generating a private random seed and commitment on this device.';
+		case 'BattleCommitted':
+			return 'Decks and commitments are exchanged before either slot order is revealed.';
+		case 'BattleRevealing':
+			return 'Both devices verify the opponent\u0027s seed, nonce, and committed order.';
+		case 'BattleResolving':
+			return 'Both devices run the same deterministic damage and speed rules.';
+		case 'BattleWaitingForResult':
+			return 'The local result is ready; the prize is blocked until hashes match.';
+		case 'BattleWaitingForPrize':
+			return 'Your result is verified. The losing device will transfer one card.';
+		case 'BattleWon':
+			return 'The battle and prize transfer have both been confirmed.';
+		case 'BattleLost':
+			return 'Your card is safely held in the outbox until the opponent confirms receipt.';
+		case 'BattleDrawn':
+			return 'The battle was tied after speed tiebreakers. No prize is awarded.';
+		default:
+			return 'No prize was transferred. Correct the issue and start a fresh battle.';
+	}
+};
+var $author$project$Main$viewBattlePage = function (model) {
+	var inProgress = $author$project$Main$battleLocked(model) || _Utils_eq(model.battlePhase, $author$project$Main$BattlePreparing);
+	var chosen = $author$project$Main$battleDeck(model);
+	var deckCost = $elm$core$List$sum(
+		A2(
+			$elm$core$List$map,
+			A2(
+				$elm$core$Basics$composeR,
+				function ($) {
+					return $.rarity;
+				},
+				$author$project$Main$rarityCost),
+			chosen));
+	var deckErrors = $author$project$Main$validateBattleDeck(chosen);
+	return A2(
+		$elm$html$Html$section,
+		_List_fromArray(
+			[
+				$elm$html$Html$Attributes$class('page-content battle-page')
+			]),
+		_List_fromArray(
+			[
+				A2(
+				$elm$html$Html$div,
+				_List_fromArray(
+					[
+						$elm$html$Html$Attributes$class('section-heading battle-heading')
+					]),
+				_List_fromArray(
+					[
+						A2(
+						$elm$html$Html$div,
+						_List_Nil,
+						_List_fromArray(
+							[
+								A2(
+								$elm$html$Html$p,
+								_List_fromArray(
+									[
+										$elm$html$Html$Attributes$class('eyebrow')
+									]),
+								_List_fromArray(
+									[
+										$elm$html$Html$text('SIX SLOTS · SEEDED DUELS')
+									])),
+								A2(
+								$elm$html$Html$h2,
+								_List_Nil,
+								_List_fromArray(
+									[
+										$elm$html$Html$text('Battle')
+									])),
+								A2(
+								$elm$html$Html$p,
+								_List_fromArray(
+									[
+										$elm$html$Html$Attributes$class('muted')
+									]),
+								_List_fromArray(
+									[
+										$elm$html$Html$text('Build a legal six-card deck, lock your slot order, and connect over Bluetooth to challenge another player.')
+									]))
+							])),
+						A2(
+						$elm$html$Html$span,
+						_List_fromArray(
+							[
+								$elm$html$Html$Attributes$class('trade-mark')
+							]),
+						_List_fromArray(
+							[
+								$elm$html$Html$text('⚔')
+							]))
+					])),
+				A2(
+				$elm$html$Html$div,
+				_List_fromArray(
+					[
+						$elm$html$Html$Attributes$class('battle-columns')
+					]),
+				_List_fromArray(
+					[
+						A2(
+						$elm$html$Html$section,
+						_List_fromArray(
+							[
+								$elm$html$Html$Attributes$class('panel deck-builder')
+							]),
+						_List_fromArray(
+							[
+								A2(
+								$elm$html$Html$div,
+								_List_fromArray(
+									[
+										$elm$html$Html$Attributes$class('panel-heading')
+									]),
+								_List_fromArray(
+									[
+										A2(
+										$elm$html$Html$div,
+										_List_Nil,
+										_List_fromArray(
+											[
+												A2(
+												$elm$html$Html$p,
+												_List_fromArray(
+													[
+														$elm$html$Html$Attributes$class('eyebrow')
+													]),
+												_List_fromArray(
+													[
+														$elm$html$Html$text('YOUR BATTLE DECK')
+													])),
+												A2(
+												$elm$html$Html$h3,
+												_List_Nil,
+												_List_fromArray(
+													[
+														$elm$html$Html$text('Choose and order six')
+													]))
+											])),
+										A2(
+										$elm$html$Html$span,
+										_List_fromArray(
+											[
+												$elm$html$Html$Attributes$class(
+												(($elm$core$List$length(chosen) === 6) && (deckCost <= 20)) ? 'deck-count valid' : 'deck-count')
+											]),
+										_List_fromArray(
+											[
+												$elm$html$Html$text(
+												$elm$core$String$fromInt(
+													$elm$core$List$length(chosen)) + (' / 6 · ' + ($elm$core$String$fromInt(deckCost) + ' / 20 cost')))
+											]))
+									])),
+								A2(
+								$elm$html$Html$p,
+								_List_fromArray(
+									[
+										$elm$html$Html$Attributes$class('muted small')
+									]),
+								_List_fromArray(
+									[
+										$elm$html$Html$text('Choose cards from your collection. The order you choose is the duel slot order; use the arrows to change it before locking.')
+									])),
+								$elm$core$List$isEmpty(model.collection) ? A2(
+								$elm$html$Html$div,
+								_List_fromArray(
+									[
+										$elm$html$Html$Attributes$class('empty-state deck-empty')
+									]),
+								_List_fromArray(
+									[
+										A2(
+										$elm$html$Html$h3,
+										_List_Nil,
+										_List_fromArray(
+											[
+												$elm$html$Html$text('Your battle deck is empty')
+											])),
+										A2(
+										$elm$html$Html$p,
+										_List_fromArray(
+											[
+												$elm$html$Html$Attributes$class('muted')
+											]),
+										_List_fromArray(
+											[
+												$elm$html$Html$text('Draw a pack on the Cards tab first.')
+											]))
+									])) : A2(
+								$elm$html$Html$div,
+								_List_fromArray(
+									[
+										$elm$html$Html$Attributes$class('battle-card-picker')
+									]),
+								A2(
+									$elm$core$List$map,
+									$author$project$Main$viewBattleCardChoice(model),
+									model.collection)),
+								$elm$core$List$isEmpty(deckErrors) ? A2(
+								$elm$html$Html$p,
+								_List_fromArray(
+									[
+										$elm$html$Html$Attributes$class('deck-valid-message')
+									]),
+								_List_fromArray(
+									[
+										$elm$html$Html$text('Deck rules are satisfied.')
+									])) : A2(
+								$elm$html$Html$ul,
+								_List_fromArray(
+									[
+										$elm$html$Html$Attributes$class('deck-errors')
+									]),
+								A2(
+									$elm$core$List$map,
+									function (error) {
+										return A2(
+											$elm$html$Html$li,
+											_List_Nil,
+											_List_fromArray(
+												[
+													$elm$html$Html$text(error)
+												]));
+									},
+									deckErrors)),
+								A2(
+								$elm$html$Html$div,
+								_List_fromArray(
+									[
+										$elm$html$Html$Attributes$class('battle-start-row')
+									]),
+								_List_fromArray(
+									[
+										A2(
+										$elm$html$Html$button,
+										_List_fromArray(
+											[
+												$elm$html$Html$Attributes$class('button button-gold'),
+												$elm$html$Html$Events$onClick($author$project$Main$StartBattle),
+												$elm$html$Html$Attributes$disabled(
+												inProgress || ((!$elm$core$List$isEmpty(deckErrors)) || _Utils_eq(model.connectedDevice, $elm$core$Maybe$Nothing)))
+											]),
+										_List_fromArray(
+											[
+												$elm$html$Html$text(
+												_Utils_eq(model.battlePhase, $author$project$Main$BattlePreparing) ? 'Preparing commitment...' : (inProgress ? 'Battle in progress' : ((_Utils_eq(model.battlePhase, $author$project$Main$BattleAborted) || (_Utils_eq(model.battlePhase, $author$project$Main$BattleWon) || (_Utils_eq(model.battlePhase, $author$project$Main$BattleLost) || _Utils_eq(model.battlePhase, $author$project$Main$BattleDrawn)))) ? 'Start another battle' : 'Lock order & challenge')))
+											])),
+										_Utils_eq(model.connectedDevice, $elm$core$Maybe$Nothing) ? A2(
+										$elm$html$Html$button,
+										_List_fromArray(
+											[
+												$elm$html$Html$Attributes$class('button button-outline'),
+												$elm$html$Html$Events$onClick(
+												$author$project$Main$ChangeTab($author$project$Main$TradingTab))
+											]),
+										_List_fromArray(
+											[
+												$elm$html$Html$text('Connect in Trading')
+											])) : A2(
+										$elm$html$Html$span,
+										_List_fromArray(
+											[
+												$elm$html$Html$Attributes$class('muted small')
+											]),
+										_List_fromArray(
+											[
+												$elm$html$Html$text(
+												'Connected to ' + A2(
+													$elm$core$Maybe$withDefault,
+													'player',
+													A2(
+														$elm$core$Maybe$map,
+														function ($) {
+															return $.name;
+														},
+														model.connectedDevice)))
+											]))
+									]))
+							])),
+						A2(
+						$elm$html$Html$section,
+						_List_fromArray(
+							[
+								$elm$html$Html$Attributes$class('panel battle-status-panel')
+							]),
+						_List_fromArray(
+							[
+								A2(
+								$elm$html$Html$p,
+								_List_fromArray(
+									[
+										$elm$html$Html$Attributes$class('eyebrow')
+									]),
+								_List_fromArray(
+									[
+										$elm$html$Html$text('BATTLE STATUS')
+									])),
+								A2(
+								$elm$html$Html$h3,
+								_List_Nil,
+								_List_fromArray(
+									[
+										$elm$html$Html$text(
+										$author$project$Main$battlePhaseLabel(model.battlePhase))
+									])),
+								A2(
+								$elm$html$Html$p,
+								_List_fromArray(
+									[
+										$elm$html$Html$Attributes$class('muted battle-status-copy')
+									]),
+								_List_fromArray(
+									[
+										$elm$html$Html$text(
+										$author$project$Main$battlePhaseDescription(model))
+									])),
+								(model.battleError === '') ? $elm$html$Html$text('') : A2(
+								$elm$html$Html$p,
+								_List_fromArray(
+									[
+										$elm$html$Html$Attributes$class('battle-error')
+									]),
+								_List_fromArray(
+									[
+										$elm$html$Html$text(model.battleError)
+									])),
+								$elm$core$List$isEmpty(model.battleOpponentDeck) ? A2(
+								$elm$html$Html$p,
+								_List_fromArray(
+									[
+										$elm$html$Html$Attributes$class('hint')
+									]),
+								_List_fromArray(
+									[
+										$elm$html$Html$text('Once connected, both players lock their decks. The opponent\u0027s order stays hidden until both seed commitments are exchanged.')
+									])) : A2(
+								$elm$html$Html$div,
+								_List_fromArray(
+									[
+										$elm$html$Html$Attributes$class('opponent-deck')
+									]),
+								_List_fromArray(
+									[
+										A2(
+										$elm$html$Html$p,
+										_List_fromArray(
+											[
+												$elm$html$Html$Attributes$class('eyebrow')
+											]),
+										_List_fromArray(
+											[
+												$elm$html$Html$text('OPPONENT\u0027S SHARED DECK · ORDER HIDDEN')
+											])),
+										A2(
+										$elm$html$Html$ul,
+										_List_Nil,
+										A2(
+											$elm$core$List$map,
+											function (card) {
+												return A2(
+													$elm$html$Html$li,
+													_List_Nil,
+													_List_fromArray(
+														[
+															$elm$html$Html$text(
+															card.name + (' · ' + $author$project$Main$rarityToString(card.rarity)))
+														]));
+											},
+											model.battleOpponentDeck))
+									])),
+								$elm$core$List$isEmpty(model.prizeOutbox) ? $elm$html$Html$text('') : A2(
+								$elm$html$Html$div,
+								_List_fromArray(
+									[
+										$elm$html$Html$Attributes$class('outbox-notice')
+									]),
+								_List_fromArray(
+									[
+										A2(
+										$elm$html$Html$p,
+										_List_Nil,
+										_List_fromArray(
+											[
+												$elm$html$Html$text(
+												$elm$core$String$fromInt(
+													$elm$core$List$length(model.prizeOutbox)) + ' prize transfer(s) awaiting confirmation.')
+											])),
+										A2(
+										$elm$html$Html$p,
+										_List_fromArray(
+											[
+												$elm$html$Html$Attributes$class('muted small')
+											]),
+										_List_fromArray(
+											[
+												$elm$html$Html$text('Reconnect to the same player in Trading to retry safely; the queued card stays removed until delivery is confirmed.')
+											]))
+									]))
+							]))
+					])),
+				$author$project$Main$viewBattleResult(model)
+			]));
+};
 var $author$project$Main$ConnectToDevice = function (a) {
 	return {$: 'ConnectToDevice', a: a};
 };
@@ -7075,16 +8132,6 @@ var $author$project$Main$viewTradingPage = F2(
 						]))
 				]));
 	});
-var $elm$core$List$head = function (list) {
-	if (list.b) {
-		var x = list.a;
-		var xs = list.b;
-		return $elm$core$Maybe$Just(x);
-	} else {
-		return $elm$core$Maybe$Nothing;
-	}
-};
-var $elm$core$Basics$neq = _Utils_notEqual;
 var $author$project$Main$viewStat = F2(
 	function (label, value) {
 		return A2(
@@ -7141,6 +8188,29 @@ var $author$project$Main$tokensForRarity = function (rarity) {
 var $author$project$Main$CloseCardDetails = {$: 'CloseCardDetails'};
 var $author$project$Main$viewCardDetails = F2(
 	function (model, card) {
+		var battleCardLocked = $author$project$Main$battleLocked(model) && A2($elm$core$List$member, card.id, model.battleSelection);
+		var matchingTrade = $elm$core$List$head(
+			A2(
+				$elm$core$List$filter,
+				function (entry) {
+					return _Utils_eq(entry.card.id, card.id);
+				},
+				model.tradeOutbox));
+		var queuedForAnotherPlayer = A2(
+			$elm$core$Maybe$withDefault,
+			false,
+			A2(
+				$elm$core$Maybe$map,
+				function (entry) {
+					var _v1 = model.connectedDevice;
+					if (_v1.$ === 'Just') {
+						var device = _v1.a;
+						return !_Utils_eq(device.id, entry.peerId);
+					} else {
+						return true;
+					}
+				},
+				matchingTrade));
 		var isPending = _Utils_eq(
 			model.pendingTradeId,
 			$elm$core$Maybe$Just(card.id));
@@ -7291,7 +8361,10 @@ var $author$project$Main$viewCardDetails = F2(
 												[
 													A2($author$project$Main$viewStat, 'HEALTH', card.stats.health),
 													A2($author$project$Main$viewStat, 'ATTACK', card.stats.attack),
-													A2($author$project$Main$viewStat, 'DEFENSE', card.stats.defense)
+													A2($author$project$Main$viewStat, 'DEFENSE', card.stats.defense),
+													A2($author$project$Main$viewStat, 'SP. ATK', card.stats.specialAttack),
+													A2($author$project$Main$viewStat, 'SP. DEF', card.stats.specialDefense),
+													A2($author$project$Main$viewStat, 'SPEED', card.stats.speed)
 												])),
 											A2(
 											$elm$html$Html$p,
@@ -7320,7 +8393,7 @@ var $author$project$Main$viewCardDetails = F2(
 															$elm$html$Html$Attributes$class('button button-quiet'),
 															$elm$html$Html$Events$onClick(
 															$author$project$Main$DiscardCard(card.id)),
-															$elm$html$Html$Attributes$disabled(isPending),
+															$elm$html$Html$Attributes$disabled(isPending || battleCardLocked),
 															$elm$html$Html$Attributes$title(
 															'Dismiss for ' + ($elm$core$String$fromInt(
 																$author$project$Main$tokensForRarity(card.rarity)) + ' tokens'))
@@ -7339,12 +8412,12 @@ var $author$project$Main$viewCardDetails = F2(
 															$elm$html$Html$Events$onClick(
 															$author$project$Main$OfferCard(card.id)),
 															$elm$html$Html$Attributes$disabled(
-															_Utils_eq(model.connectedDevice, $elm$core$Maybe$Nothing) || (!_Utils_eq(model.pendingTradeId, $elm$core$Maybe$Nothing)))
+															_Utils_eq(model.connectedDevice, $elm$core$Maybe$Nothing) || ((!_Utils_eq(model.pendingTradeId, $elm$core$Maybe$Nothing)) || (battleCardLocked || queuedForAnotherPlayer)))
 														]),
 													_List_fromArray(
 														[
 															$elm$html$Html$text(
-															isPending ? 'Sending...' : 'Trade')
+															isPending ? 'Sending...' : (queuedForAnotherPlayer ? 'Queued for other player' : ((!_Utils_eq(matchingTrade, $elm$core$Maybe$Nothing)) ? 'Retry trade' : 'Trade')))
 														]))
 												]))
 										]))
@@ -7394,7 +8467,7 @@ var $author$project$Main$view = function (model) {
 			case 'TradingTab':
 				return A2($author$project$Main$viewTradingPage, model, connectedName);
 			default:
-				return $author$project$Main$viewBattlePage;
+				return $author$project$Main$viewBattlePage(model);
 		}
 	}();
 	return A2(
@@ -7506,27 +8579,7 @@ var $author$project$Main$view = function (model) {
 			]));
 };
 var $elm$json$Json$Decode$value = _Json_decodeValue;
-var $elm$core$List$any = F2(
-	function (isOkay, list) {
-		any:
-		while (true) {
-			if (!list.b) {
-				return false;
-			} else {
-				var x = list.a;
-				var xs = list.b;
-				if (isOkay(x)) {
-					return true;
-				} else {
-					var $temp$isOkay = isOkay,
-						$temp$list = xs;
-					isOkay = $temp$isOkay;
-					list = $temp$list;
-					continue any;
-				}
-			}
-		}
-	});
+var $elm$json$Json$Encode$int = _Json_wrap;
 var $elm$random$Random$listHelp = F4(
 	function (revList, n, gen, seed) {
 		listHelp:
@@ -7560,11 +8613,33 @@ var $elm$random$Random$list = F2(
 				return A4($elm$random$Random$listHelp, _List_Nil, n, gen, seed);
 			});
 	});
+var $elm$json$Json$Encode$list = F2(
+	function (func, entries) {
+		return _Json_wrap(
+			A3(
+				$elm$core$List$foldl,
+				_Json_addEntry(func),
+				_Json_emptyArray(_Utils_Tuple0),
+				entries));
+	});
 var $elm$core$Platform$Cmd$none = $elm$core$Platform$Cmd$batch(_List_Nil);
 var $author$project$Main$Device = F2(
 	function (id, name) {
 		return {id: id, name: name};
 	});
+var $elm$json$Json$Encode$object = function (pairs) {
+	return _Json_wrap(
+		A3(
+			$elm$core$List$foldl,
+			F2(
+				function (_v0, obj) {
+					var k = _v0.a;
+					var v = _v0.b;
+					return A3(_Json_addField, k, v, obj);
+				}),
+			_Json_emptyObject(_Utils_Tuple0),
+			pairs));
+};
 var $author$project$Main$GotCards = function (a) {
 	return {$: 'GotCards', a: a};
 };
@@ -7657,29 +8732,6 @@ var $elm$random$Random$generate = F2(
 				A2($elm$random$Random$map, tagger, generator)));
 	});
 var $author$project$Main$saveState = _Platform_outgoingPort('saveState', $elm$core$Basics$identity);
-var $elm$json$Json$Encode$int = _Json_wrap;
-var $elm$json$Json$Encode$list = F2(
-	function (func, entries) {
-		return _Json_wrap(
-			A3(
-				$elm$core$List$foldl,
-				_Json_addEntry(func),
-				_Json_emptyArray(_Utils_Tuple0),
-				entries));
-	});
-var $elm$json$Json$Encode$object = function (pairs) {
-	return _Json_wrap(
-		A3(
-			$elm$core$List$foldl,
-			F2(
-				function (_v0, obj) {
-					var k = _v0.a;
-					var v = _v0.b;
-					return A3(_Json_addField, k, v, obj);
-				}),
-			_Json_emptyObject(_Utils_Tuple0),
-			pairs));
-};
 var $author$project$Main$encodeStats = function (stats) {
 	return $elm$json$Json$Encode$object(
 		_List_fromArray(
@@ -7692,7 +8744,16 @@ var $author$project$Main$encodeStats = function (stats) {
 				$elm$json$Json$Encode$int(stats.attack)),
 				_Utils_Tuple2(
 				'defense',
-				$elm$json$Json$Encode$int(stats.defense))
+				$elm$json$Json$Encode$int(stats.defense)),
+				_Utils_Tuple2(
+				'specialAttack',
+				$elm$json$Json$Encode$int(stats.specialAttack)),
+				_Utils_Tuple2(
+				'specialDefense',
+				$elm$json$Json$Encode$int(stats.specialDefense)),
+				_Utils_Tuple2(
+				'speed',
+				$elm$json$Json$Encode$int(stats.speed))
 			]));
 };
 var $author$project$Main$encodeCard = function (card) {
@@ -7720,6 +8781,21 @@ var $author$project$Main$encodeCard = function (card) {
 					A2($elm$core$Maybe$map, $elm$json$Json$Encode$string, card.artUrl)))
 			]));
 };
+var $author$project$Main$encodePendingTransfer = function (entry) {
+	return $elm$json$Json$Encode$object(
+		_List_fromArray(
+			[
+				_Utils_Tuple2(
+				'transactionId',
+				$elm$json$Json$Encode$string(entry.transactionId)),
+				_Utils_Tuple2(
+				'peerId',
+				$elm$json$Json$Encode$string(entry.peerId)),
+				_Utils_Tuple2(
+				'card',
+				$author$project$Main$encodeCard(entry.card))
+			]));
+};
 var $author$project$Main$encodeState = function (model) {
 	return $elm$json$Json$Encode$object(
 		_List_fromArray(
@@ -7735,7 +8811,22 @@ var $author$project$Main$encodeState = function (model) {
 				$elm$json$Json$Encode$int(model.lastDrawTime)),
 				_Utils_Tuple2(
 				'nextCardId',
-				$elm$json$Json$Encode$int(model.nextCardId))
+				$elm$json$Json$Encode$int(model.nextCardId)),
+				_Utils_Tuple2(
+				'battleSelection',
+				A2($elm$json$Json$Encode$list, $elm$json$Json$Encode$string, model.battleSelection)),
+				_Utils_Tuple2(
+				'prizeOutbox',
+				A2($elm$json$Json$Encode$list, $author$project$Main$encodePendingTransfer, model.prizeOutbox)),
+				_Utils_Tuple2(
+				'receivedPrizeTransactions',
+				A2($elm$json$Json$Encode$list, $elm$json$Json$Encode$string, model.receivedPrizeTransactions)),
+				_Utils_Tuple2(
+				'tradeOutbox',
+				A2($elm$json$Json$Encode$list, $author$project$Main$encodePendingTransfer, model.tradeOutbox)),
+				_Utils_Tuple2(
+				'receivedTradeTransactions',
+				A2($elm$json$Json$Encode$list, $elm$json$Json$Encode$string, model.receivedTradeTransactions))
 			]));
 };
 var $author$project$Main$scanDevices = _Platform_outgoingPort(
@@ -7752,9 +8843,6 @@ var $elm$random$Random$constant = function (value) {
 };
 var $elm$core$Basics$abs = function (n) {
 	return (n < 0) ? (-n) : n;
-};
-var $elm$core$List$sum = function (numbers) {
-	return A3($elm$core$List$foldl, $elm$core$Basics$add, 0, numbers);
 };
 var $elm$core$Bitwise$xor = _Bitwise_xor;
 var $elm$random$Random$peel = function (_v0) {
@@ -7842,7 +8930,7 @@ var $author$project$Main$cardGenerator = function (catalog) {
 					$author$project$Main$CardTemplate,
 					'Unknown',
 					$author$project$Main$Common,
-					A3($author$project$Main$Stats, 1, 1, 1),
+					A6($author$project$Main$Stats, 70, 50, 40, 50, 50, 70),
 					$elm$core$Maybe$Nothing),
 				$elm$core$List$head($author$project$Main$cardPool)));
 	} else {
@@ -7881,8 +8969,11 @@ var $author$project$Main$deviceDecoder = A3(
 	$author$project$Main$Device,
 	A2($elm$json$Json$Decode$field, 'id', $elm$json$Json$Decode$string),
 	A2($elm$json$Json$Decode$field, 'name', $elm$json$Json$Decode$string));
+var $author$project$Main$prepareBattle = _Platform_outgoingPort('prepareBattle', $elm$core$Basics$identity);
 var $author$project$Main$sendTradeData = _Platform_outgoingPort('sendTradeData', $elm$core$Basics$identity);
-var $author$project$Main$encodeTradeCard = function (card) {
+var $author$project$Main$BattleCommitted = {$: 'BattleCommitted'};
+var $author$project$Main$BattleResolving = {$: 'BattleResolving'};
+var $author$project$Main$encodeBattleCard = function (card) {
 	return $elm$json$Json$Encode$object(
 		_List_fromArray(
 			[
@@ -7897,22 +8988,88 @@ var $author$project$Main$encodeTradeCard = function (card) {
 				$elm$json$Json$Encode$int(
 					$author$project$Main$rarityCode(card.rarity))),
 				_Utils_Tuple2(
-				'h',
-				$elm$json$Json$Encode$int(card.stats.health)),
-				_Utils_Tuple2(
-				'a',
-				$elm$json$Json$Encode$int(card.stats.attack)),
-				_Utils_Tuple2(
-				'd',
-				$elm$json$Json$Encode$int(card.stats.defense)),
-				_Utils_Tuple2(
-				'u',
+				's',
 				A2(
-					$elm$core$Maybe$withDefault,
-					$elm$json$Json$Encode$null,
-					A2($elm$core$Maybe$map, $elm$json$Json$Encode$string, card.artUrl)))
+					$elm$json$Json$Encode$list,
+					$elm$json$Json$Encode$int,
+					_List_fromArray(
+						[card.stats.health, card.stats.attack, card.stats.defense, card.stats.specialAttack, card.stats.specialDefense, card.stats.speed])))
 			]));
 };
+var $author$project$Main$battleRuleVersion = 1;
+var $author$project$Main$localDeckPacket = function (model) {
+	return $elm$json$Json$Encode$object(
+		_List_fromArray(
+			[
+				_Utils_Tuple2(
+				't',
+				$elm$json$Json$Encode$string('deck')),
+				_Utils_Tuple2(
+				'v',
+				$elm$json$Json$Encode$int($author$project$Main$battleRuleVersion)),
+				_Utils_Tuple2(
+				'd',
+				A2(
+					$elm$json$Json$Encode$list,
+					$author$project$Main$encodeBattleCard,
+					A2(
+						$elm$core$List$sortBy,
+						function ($) {
+							return $.id;
+						},
+						$author$project$Main$battleDeck(model))))
+			]));
+};
+var $elm$core$Basics$clamp = F3(
+	function (low, high, number) {
+		return (_Utils_cmp(number, low) < 0) ? low : ((_Utils_cmp(number, high) > 0) ? high : number);
+	});
+var $author$project$Main$moveSelectedCard = F3(
+	function (cardId, offset, selection) {
+		var _v0 = $elm$core$List$head(
+			A2(
+				$elm$core$List$filter,
+				function (_v1) {
+					var id = _v1.b;
+					return _Utils_eq(id, cardId);
+				},
+				A2($elm$core$List$indexedMap, $elm$core$Tuple$pair, selection)));
+		if (_v0.$ === 'Nothing') {
+			return selection;
+		} else {
+			var _v2 = _v0.a;
+			var oldIndex = _v2.a;
+			var withoutCard = A2(
+				$elm$core$List$filter,
+				$elm$core$Basics$neq(cardId),
+				selection);
+			var newIndex = A3(
+				$elm$core$Basics$clamp,
+				0,
+				$elm$core$List$length(selection) - 1,
+				oldIndex + offset);
+			return _Utils_ap(
+				A2($elm$core$List$take, newIndex, withoutCard),
+				_Utils_ap(
+					_List_fromArray(
+						[cardId]),
+					A2($elm$core$List$drop, newIndex, withoutCard)));
+		}
+	});
+var $author$project$Main$sendBattleData = _Platform_outgoingPort('sendBattleData', $elm$core$Basics$identity);
+var $author$project$Main$sendBattlePacket = F2(
+	function (peerId, packet) {
+		return $author$project$Main$sendBattleData(
+			$elm$json$Json$Encode$object(
+				_List_fromArray(
+					[
+						_Utils_Tuple2(
+						'peerId',
+						$elm$json$Json$Encode$string(
+							A2($elm$core$Maybe$withDefault, '', peerId))),
+						_Utils_Tuple2('packet', packet)
+					])));
+	});
 var $author$project$Main$rarityFromCode = function (code) {
 	switch (code) {
 		case 1:
@@ -7927,6 +9084,46 @@ var $author$project$Main$rarityFromCode = function (code) {
 			return $author$project$Main$Common;
 	}
 };
+var $author$project$Main$tradeStatsDecoder = A2(
+	$elm$json$Json$Decode$andThen,
+	function (_v0) {
+		var health = _v0.a;
+		var attack = _v0.b;
+		var defense = _v0.c;
+		return A4(
+			$elm$json$Json$Decode$map3,
+			A3($author$project$Main$Stats, health, attack, defense),
+			$elm$json$Json$Decode$oneOf(
+				_List_fromArray(
+					[
+						A2($elm$json$Json$Decode$field, 'x', $elm$json$Json$Decode$int),
+						$elm$json$Json$Decode$succeed(
+						A2($elm$core$Basics$max, 10, attack))
+					])),
+			$elm$json$Json$Decode$oneOf(
+				_List_fromArray(
+					[
+						A2($elm$json$Json$Decode$field, 'y', $elm$json$Json$Decode$int),
+						$elm$json$Json$Decode$succeed(
+						A2($elm$core$Basics$max, 10, defense))
+					])),
+			$elm$json$Json$Decode$oneOf(
+				_List_fromArray(
+					[
+						A2($elm$json$Json$Decode$field, 's', $elm$json$Json$Decode$int),
+						$elm$json$Json$Decode$succeed(
+						A2($elm$core$Basics$max, 10, ((attack + defense) / 2) | 0))
+					])));
+	},
+	A4(
+		$elm$json$Json$Decode$map3,
+		F3(
+			function (health, attack, defense) {
+				return _Utils_Tuple3(health, attack, defense);
+			}),
+		A2($elm$json$Json$Decode$field, 'h', $elm$json$Json$Decode$int),
+		A2($elm$json$Json$Decode$field, 'a', $elm$json$Json$Decode$int),
+		A2($elm$json$Json$Decode$field, 'd', $elm$json$Json$Decode$int)));
 var $author$project$Main$tradeCardDecoder = A6(
 	$elm$json$Json$Decode$map5,
 	$author$project$Main$Card,
@@ -7936,12 +9133,7 @@ var $author$project$Main$tradeCardDecoder = A6(
 		$elm$json$Json$Decode$map,
 		$author$project$Main$rarityFromCode,
 		A2($elm$json$Json$Decode$field, 'r', $elm$json$Json$Decode$int)),
-	A4(
-		$elm$json$Json$Decode$map3,
-		$author$project$Main$Stats,
-		A2($elm$json$Json$Decode$field, 'h', $elm$json$Json$Decode$int),
-		A2($elm$json$Json$Decode$field, 'a', $elm$json$Json$Decode$int),
-		A2($elm$json$Json$Decode$field, 'd', $elm$json$Json$Decode$int)),
+	$author$project$Main$tradeStatsDecoder,
 	$elm$json$Json$Decode$oneOf(
 		_List_fromArray(
 			[
@@ -7963,6 +9155,99 @@ var $author$project$Main$connectionDecoder = A5(
 	A2($elm$json$Json$Decode$field, 'name', $elm$json$Json$Decode$string),
 	A2($elm$json$Json$Decode$field, 'connected', $elm$json$Json$Decode$bool),
 	A2($elm$json$Json$Decode$field, 'status', $elm$json$Json$Decode$string));
+var $author$project$Main$abortBattle = F2(
+	function (message, model) {
+		return _Utils_Tuple2(
+			_Utils_update(
+				model,
+				{
+					log: A2($elm$core$List$cons, message, model.log),
+					battleError: message,
+					battlePhase: $author$project$Main$BattleAborted
+				}),
+			$elm$core$Platform$Cmd$none);
+	});
+var $author$project$Main$resolveBattle = _Platform_outgoingPort('resolveBattle', $elm$core$Basics$identity);
+var $author$project$Main$maybeResolveBattle = function (model) {
+	var _v0 = _Utils_Tuple2(model.battleLocalSeed, model.battleRemoteSeed);
+	if ((_v0.a.$ === 'Just') && (_v0.b.$ === 'Just')) {
+		var localSeed = _v0.a.a;
+		var remoteSeed = _v0.b.a;
+		if (model.battleResolveStarted) {
+			return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+		} else {
+			var remoteCards = A2(
+				$elm$core$List$filterMap,
+				function (cardId) {
+					return $elm$core$List$head(
+						A2(
+							$elm$core$List$filter,
+							function (card) {
+								return _Utils_eq(card.id, cardId);
+							},
+							model.battleOpponentDeck));
+				},
+				model.battleRemoteOrder);
+			var localCards = $author$project$Main$battleDeck(model);
+			var localIsA = _Utils_cmp(localSeed, remoteSeed) < 0;
+			var _v1 = localIsA ? _Utils_Tuple2(localCards, remoteCards) : _Utils_Tuple2(remoteCards, localCards);
+			var deckA = _v1.a;
+			var deckB = _v1.b;
+			var updated = _Utils_update(
+				model,
+				{battlePhase: $author$project$Main$BattleResolving, battleLocalIsA: localIsA, battleResolveStarted: true});
+			return (($elm$core$List$length(deckA) !== 6) || ($elm$core$List$length(deckB) !== 6)) ? A2($author$project$Main$abortBattle, 'A revealed card order did not match the shared decks.', model) : _Utils_Tuple2(
+				updated,
+				$author$project$Main$resolveBattle(
+					$elm$json$Json$Encode$object(
+						_List_fromArray(
+							[
+								_Utils_Tuple2(
+								'seedA',
+								$elm$json$Json$Encode$string(
+									localIsA ? localSeed : remoteSeed)),
+								_Utils_Tuple2(
+								'seedB',
+								$elm$json$Json$Encode$string(
+									localIsA ? remoteSeed : localSeed)),
+								_Utils_Tuple2(
+								'deckA',
+								A2($elm$json$Json$Encode$list, $author$project$Main$encodeBattleCard, deckA)),
+								_Utils_Tuple2(
+								'deckB',
+								A2($elm$json$Json$Encode$list, $author$project$Main$encodeBattleCard, deckB))
+							]))));
+		}
+	} else {
+		return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+	}
+};
+var $author$project$Main$resetBattleSession = function (model) {
+	var preserveOpponentHandshake = _Utils_eq(model.battleLocalSeed, $elm$core$Maybe$Nothing) && (_Utils_eq(model.battlePhase, $author$project$Main$BattleIdle) || _Utils_eq(model.battlePhase, $author$project$Main$BattleCommitted));
+	return _Utils_update(
+		model,
+		{
+			battleError: '',
+			battlePhase: $author$project$Main$BattleIdle,
+			battleResult: $elm$core$Maybe$Nothing,
+			battleLocalIsA: false,
+			battleFinalized: false,
+			battleLocalSeed: $elm$core$Maybe$Nothing,
+			battleLocalNonce: $elm$core$Maybe$Nothing,
+			battleRemoteSeed: $elm$core$Maybe$Nothing,
+			battleLocalCommit: $elm$core$Maybe$Nothing,
+			battleRemoteNonce: $elm$core$Maybe$Nothing,
+			battleRemoteOrder: _List_Nil,
+			battleOpponentDeck: preserveOpponentHandshake ? model.battleOpponentDeck : _List_Nil,
+			battleRemoteCommit: preserveOpponentHandshake ? model.battleRemoteCommit : $elm$core$Maybe$Nothing,
+			battleRemoteReveal: preserveOpponentHandshake ? model.battleRemoteReveal : $elm$core$Maybe$Nothing,
+			battleResolveStarted: false,
+			battleLocalResultHash: $elm$core$Maybe$Nothing,
+			battleLocalRevealSent: false,
+			battleRemoteResultHash: $elm$core$Maybe$Nothing,
+			battleRevealCheckPending: false
+		});
+};
 var $author$project$Main$tradeResultDecoder = A4(
 	$elm$json$Json$Decode$map3,
 	F3(
@@ -7972,6 +9257,1103 @@ var $author$project$Main$tradeResultDecoder = A4(
 	A2($elm$json$Json$Decode$field, 'id', $elm$json$Json$Decode$string),
 	A2($elm$json$Json$Decode$field, 'success', $elm$json$Json$Decode$bool),
 	A2($elm$json$Json$Decode$field, 'status', $elm$json$Json$Decode$string));
+var $author$project$Main$prizeCardPacket = function (card) {
+	return $elm$json$Json$Encode$object(
+		_List_fromArray(
+			[
+				_Utils_Tuple2(
+				'id',
+				$elm$json$Json$Encode$string(card.id)),
+				_Utils_Tuple2(
+				'name',
+				$elm$json$Json$Encode$string(card.name)),
+				_Utils_Tuple2(
+				'rarity',
+				$elm$json$Json$Encode$string(
+					$author$project$Main$rarityToString(card.rarity))),
+				_Utils_Tuple2(
+				'stats',
+				$author$project$Main$encodeStats(card.stats)),
+				_Utils_Tuple2('artUrl', $elm$json$Json$Encode$null)
+			]));
+};
+var $author$project$Main$prizeTransferPacket = function (entry) {
+	return $elm$json$Json$Encode$object(
+		_List_fromArray(
+			[
+				_Utils_Tuple2(
+				't',
+				$elm$json$Json$Encode$string('prize')),
+				_Utils_Tuple2(
+				'v',
+				$elm$json$Json$Encode$int($author$project$Main$battleRuleVersion)),
+				_Utils_Tuple2(
+				'x',
+				$elm$json$Json$Encode$string(entry.transactionId)),
+				_Utils_Tuple2(
+				'c',
+				$author$project$Main$prizeCardPacket(entry.card))
+			]));
+};
+var $author$project$Main$BattleWaitingForPrize = {$: 'BattleWaitingForPrize'};
+var $elm$core$List$sort = function (xs) {
+	return A2($elm$core$List$sortBy, $elm$core$Basics$identity, xs);
+};
+var $author$project$Main$expectedBattleTransactionId = function (model) {
+	var _v0 = _Utils_Tuple3(model.battleLocalSeed, model.battleRemoteSeed, model.battleLocalResultHash);
+	if (((_v0.a.$ === 'Just') && (_v0.b.$ === 'Just')) && (_v0.c.$ === 'Just')) {
+		var localSeed = _v0.a.a;
+		var remoteSeed = _v0.b.a;
+		var resultHash = _v0.c.a;
+		var seeds = $elm$core$List$sort(
+			_List_fromArray(
+				[localSeed, remoteSeed]));
+		if ((seeds.b && seeds.b.b) && (!seeds.b.b.b)) {
+			var first = seeds.a;
+			var _v2 = seeds.b;
+			var second = _v2.a;
+			return $elm$core$Maybe$Just('battle-' + (first + ('-' + (second + ('-' + resultHash)))));
+		} else {
+			return $elm$core$Maybe$Nothing;
+		}
+	} else {
+		return $elm$core$Maybe$Nothing;
+	}
+};
+var $author$project$Main$maybeFinalizeBattle = F2(
+	function (model, extraCmd) {
+		var _v0 = _Utils_Tuple3(model.battleResult, model.battleLocalResultHash, model.battleRemoteResultHash);
+		if (((_v0.a.$ === 'Just') && (_v0.b.$ === 'Just')) && (_v0.c.$ === 'Just')) {
+			var result = _v0.a.a;
+			var localHash = _v0.b.a;
+			var remoteHash = _v0.c.a;
+			if (!_Utils_eq(localHash, remoteHash)) {
+				return A2($author$project$Main$abortBattle, 'Battle result hashes did not match. No prize was transferred.', model);
+			} else {
+				if (model.battleFinalized) {
+					return _Utils_Tuple2(model, extraCmd);
+				} else {
+					if (result.winner === 'draw') {
+						var updated = _Utils_update(
+							model,
+							{
+								log: A2($elm$core$List$cons, 'The battle ended in a draw. No card changed hands.', model.log),
+								battlePhase: $author$project$Main$BattleDrawn,
+								battleFinalized: true
+							});
+						return _Utils_Tuple2(
+							updated,
+							$elm$core$Platform$Cmd$batch(
+								_List_fromArray(
+									[
+										extraCmd,
+										$author$project$Main$saveState(
+										$author$project$Main$encodeState(updated))
+									])));
+					} else {
+						var localWon = ((result.winner === 'A') && model.battleLocalIsA) || ((result.winner === 'B') && (!model.battleLocalIsA));
+						var updated = _Utils_update(
+							model,
+							{battleFinalized: true});
+						if (localWon) {
+							var winnerModel = _Utils_update(
+								updated,
+								{
+									log: A2($elm$core$List$cons, 'Both devices verified the result. Waiting for the prize card.', model.log),
+									battlePhase: $author$project$Main$BattleWaitingForPrize
+								});
+							return _Utils_Tuple2(
+								winnerModel,
+								$elm$core$Platform$Cmd$batch(
+									_List_fromArray(
+										[
+											extraCmd,
+											$author$project$Main$saveState(
+											$author$project$Main$encodeState(winnerModel))
+										])));
+						} else {
+							var _v1 = _Utils_Tuple2(
+								$elm$core$List$head(
+									A2(
+										$elm$core$List$drop,
+										result.prizeIndex,
+										$author$project$Main$battleDeck(model))),
+								model.battlePeerId);
+							if ((_v1.a.$ === 'Just') && (_v1.b.$ === 'Just')) {
+								var prize = _v1.a.a;
+								var peerId = _v1.b.a;
+								var transactionId = A2(
+									$elm$core$Maybe$withDefault,
+									'',
+									$author$project$Main$expectedBattleTransactionId(model));
+								var outboxEntry = A3(
+									$author$project$Main$PendingCardTransfer,
+									transactionId,
+									peerId,
+									A2(
+										$elm$core$Maybe$withDefault,
+										{id: prize.id, name: prize.name, stats: prize.stats, artUrl: $elm$core$Maybe$Nothing, rarity: prize.rarity},
+										$elm$core$List$head(
+											A2(
+												$elm$core$List$filter,
+												function (card) {
+													return _Utils_eq(card.id, prize.id);
+												},
+												model.collection))));
+								var updatedLoss = _Utils_update(
+									updated,
+									{
+										log: A2($elm$core$List$cons, 'Battle lost. ' + (prize.name + ' is queued for delivery.'), model.log),
+										lastDrawn: A2(
+											$elm$core$List$filter,
+											function (card) {
+												return !_Utils_eq(card.id, prize.id);
+											},
+											model.lastDrawn),
+										collection: A2(
+											$elm$core$List$filter,
+											function (card) {
+												return !_Utils_eq(card.id, prize.id);
+											},
+											model.collection),
+										battlePhase: $author$project$Main$BattleLost,
+										prizeOutbox: A2($elm$core$List$cons, outboxEntry, model.prizeOutbox)
+									});
+								var sendPrize = function () {
+									var _v2 = model.connectedDevice;
+									if (_v2.$ === 'Just') {
+										var device = _v2.a;
+										return _Utils_eq(device.id, peerId) ? A2(
+											$author$project$Main$sendBattlePacket,
+											$elm$core$Maybe$Just(peerId),
+											$author$project$Main$prizeTransferPacket(outboxEntry)) : $elm$core$Platform$Cmd$none;
+									} else {
+										return $elm$core$Platform$Cmd$none;
+									}
+								}();
+								return _Utils_Tuple2(
+									updatedLoss,
+									$elm$core$Platform$Cmd$batch(
+										_List_fromArray(
+											[
+												extraCmd,
+												$author$project$Main$saveState(
+												$author$project$Main$encodeState(updatedLoss)),
+												sendPrize
+											])));
+							} else {
+								return A2($author$project$Main$abortBattle, 'The losing card or opponent identity was unavailable; no prize was removed.', model);
+							}
+						}
+					}
+				}
+			}
+		} else {
+			return _Utils_Tuple2(model, extraCmd);
+		}
+	});
+var $author$project$Main$prizeAckPacket = function (transactionId) {
+	return $elm$json$Json$Encode$object(
+		_List_fromArray(
+			[
+				_Utils_Tuple2(
+				't',
+				$elm$json$Json$Encode$string('prizeAck')),
+				_Utils_Tuple2(
+				'v',
+				$elm$json$Json$Encode$int($author$project$Main$battleRuleVersion)),
+				_Utils_Tuple2(
+				'x',
+				$elm$json$Json$Encode$string(transactionId))
+			]));
+};
+var $author$project$Main$prizePacketDecoder = A4(
+	$elm$json$Json$Decode$map3,
+	F3(
+		function (version, transactionId, card) {
+			return _Utils_Tuple3(version, transactionId, card);
+		}),
+	A2($elm$json$Json$Decode$field, 'v', $elm$json$Json$Decode$int),
+	A2($elm$json$Json$Decode$field, 'x', $elm$json$Json$Decode$string),
+	A2($elm$json$Json$Decode$field, 'c', $author$project$Main$cardDecoder));
+var $author$project$Main$receivePrize = F2(
+	function (value, model) {
+		var _v0 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$prizePacketDecoder, value);
+		if (_v0.$ === 'Ok') {
+			var _v1 = _v0.a;
+			var version = _v1.a;
+			var transactionId = _v1.b;
+			var card = _v1.c;
+			if (A2($elm$core$List$member, transactionId, model.receivedPrizeTransactions)) {
+				return _Utils_Tuple2(
+					model,
+					A2(
+						$author$project$Main$sendBattlePacket,
+						A2(
+							$elm$core$Maybe$map,
+							function ($) {
+								return $.id;
+							},
+							model.connectedDevice),
+						$author$project$Main$prizeAckPacket(transactionId)));
+			} else {
+				var _v2 = $author$project$Main$expectedBattleTransactionId(model);
+				if (_v2.$ === 'Just') {
+					var expected = _v2.a;
+					var senderId = A2(
+						$elm$core$Maybe$withDefault,
+						'',
+						A2(
+							$elm$core$Maybe$map,
+							function ($) {
+								return $.id;
+							},
+							model.connectedDevice));
+					if ((!_Utils_eq(version, $author$project$Main$battleRuleVersion)) || ((!_Utils_eq(transactionId, expected)) || (!_Utils_eq(model.battlePhase, $author$project$Main$BattleWaitingForPrize)))) {
+						return _Utils_Tuple2(
+							_Utils_update(
+								model,
+								{
+									log: A2($elm$core$List$cons, 'An unexpected battle prize was ignored.', model.log)
+								}),
+							$elm$core$Platform$Cmd$none);
+					} else {
+						if (!$elm$core$List$isEmpty(
+							$author$project$Main$validateBattleCard(
+								$author$project$Main$battleCardFrom(card)))) {
+							return _Utils_Tuple2(
+								_Utils_update(
+									model,
+									{battleError: 'The battle prize has invalid stats and was rejected.'}),
+								$elm$core$Platform$Cmd$none);
+						} else {
+							if ((senderId === '') || (!_Utils_eq(
+								$elm$core$Maybe$Just(senderId),
+								model.battlePeerId))) {
+								return _Utils_Tuple2(
+									_Utils_update(
+										model,
+										{battleError: 'The prize arrived from an unexpected player.'}),
+									$elm$core$Platform$Cmd$none);
+							} else {
+								var receivedCard = A2(
+									$elm$core$List$any,
+									function (owned) {
+										return _Utils_eq(owned.id, card.id);
+									},
+									model.collection) ? _Utils_update(
+									card,
+									{id: 'prize-' + transactionId}) : card;
+								var updated = _Utils_update(
+									model,
+									{
+										log: A2($elm$core$List$cons, 'Won ' + (receivedCard.name + ' as the battle prize.'), model.log),
+										collection: A2($elm$core$List$cons, receivedCard, model.collection),
+										battleError: '',
+										battlePhase: $author$project$Main$BattleWon,
+										receivedPrizeTransactions: A2($elm$core$List$cons, transactionId, model.receivedPrizeTransactions)
+									});
+								return _Utils_Tuple2(
+									updated,
+									$elm$core$Platform$Cmd$batch(
+										_List_fromArray(
+											[
+												$author$project$Main$saveState(
+												$author$project$Main$encodeState(updated)),
+												A2(
+												$author$project$Main$sendBattlePacket,
+												$elm$core$Maybe$Just(senderId),
+												$author$project$Main$prizeAckPacket(transactionId))
+											])));
+							}
+						}
+					}
+				} else {
+					return _Utils_Tuple2(
+						_Utils_update(
+							model,
+							{
+								log: A2($elm$core$List$cons, 'A battle prize arrived without a matching completed battle.', model.log)
+							}),
+						$elm$core$Platform$Cmd$none);
+				}
+			}
+		} else {
+			return _Utils_Tuple2(
+				_Utils_update(
+					model,
+					{
+						log: A2($elm$core$List$cons, 'An invalid battle prize was ignored.', model.log)
+					}),
+				$elm$core$Platform$Cmd$none);
+		}
+	});
+var $author$project$Main$tradeAckPacket = function (transactionId) {
+	return $elm$json$Json$Encode$object(
+		_List_fromArray(
+			[
+				_Utils_Tuple2(
+				't',
+				$elm$json$Json$Encode$string('tradeAck')),
+				_Utils_Tuple2(
+				'v',
+				$elm$json$Json$Encode$int($author$project$Main$battleRuleVersion)),
+				_Utils_Tuple2(
+				'x',
+				$elm$json$Json$Encode$string(transactionId))
+			]));
+};
+var $author$project$Main$receiveTrade = F2(
+	function (value, model) {
+		var _v0 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$prizePacketDecoder, value);
+		if (_v0.$ === 'Ok') {
+			var _v1 = _v0.a;
+			var version = _v1.a;
+			var transactionId = _v1.b;
+			var card = _v1.c;
+			if (!_Utils_eq(version, $author$project$Main$battleRuleVersion)) {
+				return _Utils_Tuple2(
+					_Utils_update(
+						model,
+						{
+							log: A2($elm$core$List$cons, 'A card trade used an unsupported protocol version.', model.log)
+						}),
+					$elm$core$Platform$Cmd$none);
+			} else {
+				if (A2($elm$core$List$member, transactionId, model.receivedTradeTransactions)) {
+					return _Utils_Tuple2(
+						model,
+						A2(
+							$author$project$Main$sendBattlePacket,
+							A2(
+								$elm$core$Maybe$map,
+								function ($) {
+									return $.id;
+								},
+								model.connectedDevice),
+							$author$project$Main$tradeAckPacket(transactionId)));
+				} else {
+					if (_Utils_eq(model.connectedDevice, $elm$core$Maybe$Nothing)) {
+						return _Utils_Tuple2(
+							_Utils_update(
+								model,
+								{
+									log: A2($elm$core$List$cons, 'A card transfer arrived without an active player connection.', model.log)
+								}),
+							$elm$core$Platform$Cmd$none);
+					} else {
+						var receivedCard = A2(
+							$elm$core$List$any,
+							function (owned) {
+								return _Utils_eq(owned.id, card.id);
+							},
+							model.collection) ? _Utils_update(
+							card,
+							{id: 'trade-' + transactionId}) : card;
+						var updated = _Utils_update(
+							model,
+							{
+								log: A2($elm$core$List$cons, 'Received ' + (receivedCard.name + ' by trade.'), model.log),
+								collection: A2($elm$core$List$cons, receivedCard, model.collection),
+								receivedTradeTransactions: A2($elm$core$List$cons, transactionId, model.receivedTradeTransactions)
+							});
+						return _Utils_Tuple2(
+							updated,
+							$elm$core$Platform$Cmd$batch(
+								_List_fromArray(
+									[
+										$author$project$Main$saveState(
+										$author$project$Main$encodeState(updated)),
+										A2(
+										$author$project$Main$sendBattlePacket,
+										A2(
+											$elm$core$Maybe$map,
+											function ($) {
+												return $.id;
+											},
+											model.connectedDevice),
+										$author$project$Main$tradeAckPacket(transactionId))
+									])));
+					}
+				}
+			}
+		} else {
+			return _Utils_Tuple2(
+				_Utils_update(
+					model,
+					{
+						log: A2($elm$core$List$cons, 'An invalid card trade was ignored.', model.log)
+					}),
+				$elm$core$Platform$Cmd$none);
+		}
+	});
+var $author$project$Main$battleTransactionPacketDecoder = A3(
+	$elm$json$Json$Decode$map2,
+	$elm$core$Tuple$pair,
+	A2($elm$json$Json$Decode$field, 'v', $elm$json$Json$Decode$int),
+	A2($elm$json$Json$Decode$field, 'x', $elm$json$Json$Decode$string));
+var $author$project$Main$receiveTradeAck = F2(
+	function (value, model) {
+		var _v0 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$battleTransactionPacketDecoder, value);
+		if (_v0.$ === 'Ok') {
+			var _v1 = _v0.a;
+			var version = _v1.a;
+			var transactionId = _v1.b;
+			var _v2 = $elm$core$List$head(
+				A2(
+					$elm$core$List$filter,
+					function (entry) {
+						return _Utils_eq(entry.transactionId, transactionId);
+					},
+					model.tradeOutbox));
+			if (_v2.$ === 'Just') {
+				var entry = _v2.a;
+				if ((!_Utils_eq(version, $author$project$Main$battleRuleVersion)) || (!_Utils_eq(
+					A2(
+						$elm$core$Maybe$map,
+						function ($) {
+							return $.id;
+						},
+						model.connectedDevice),
+					$elm$core$Maybe$Just(entry.peerId)))) {
+					return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+				} else {
+					var updated = _Utils_update(
+						model,
+						{
+							log: A2($elm$core$List$cons, 'Trade confirmed: ' + (entry.card.name + ' was delivered.'), model.log),
+							lastDrawn: A2(
+								$elm$core$List$filter,
+								function (card) {
+									return !_Utils_eq(card.id, entry.card.id);
+								},
+								model.lastDrawn),
+							collection: A2(
+								$elm$core$List$filter,
+								function (card) {
+									return !_Utils_eq(card.id, entry.card.id);
+								},
+								model.collection),
+							tradeOutbox: A2(
+								$elm$core$List$filter,
+								function (pending) {
+									return !_Utils_eq(pending.transactionId, transactionId);
+								},
+								model.tradeOutbox),
+							pendingTradeId: _Utils_eq(
+								model.pendingTradeId,
+								$elm$core$Maybe$Just(entry.card.id)) ? $elm$core$Maybe$Nothing : model.pendingTradeId,
+							selectedCardId: _Utils_eq(
+								model.selectedCardId,
+								$elm$core$Maybe$Just(entry.card.id)) ? $elm$core$Maybe$Nothing : model.selectedCardId
+						});
+					return _Utils_Tuple2(
+						updated,
+						$author$project$Main$saveState(
+							$author$project$Main$encodeState(updated)));
+				}
+			} else {
+				return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+			}
+		} else {
+			return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+		}
+	});
+var $author$project$Main$receiveTradeCard = F2(
+	function (value, model) {
+		var _v0 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$tradeCardDecoder, value);
+		if (_v0.$ === 'Ok') {
+			var card = _v0.a;
+			if (A2(
+				$elm$core$List$any,
+				function (owned) {
+					return _Utils_eq(owned.id, card.id);
+				},
+				model.collection)) {
+				return _Utils_Tuple2(
+					_Utils_update(
+						model,
+						{
+							log: A2($elm$core$List$cons, 'Duplicate card transfer ignored: ' + card.name, model.log)
+						}),
+					$elm$core$Platform$Cmd$none);
+			} else {
+				var updated = _Utils_update(
+					model,
+					{
+						log: A2($elm$core$List$cons, 'Received ' + card.name, model.log),
+						collection: A2($elm$core$List$cons, card, model.collection)
+					});
+				return _Utils_Tuple2(
+					updated,
+					$author$project$Main$saveState(
+						$author$project$Main$encodeState(updated)));
+			}
+		} else {
+			return _Utils_Tuple2(
+				_Utils_update(
+					model,
+					{
+						log: A2($elm$core$List$cons, 'A nearby device sent an unreadable card; it was ignored.', model.log)
+					}),
+				$elm$core$Platform$Cmd$none);
+		}
+	});
+var $author$project$Main$BattleRevealing = {$: 'BattleRevealing'};
+var $author$project$Main$sendLocalRevealIfReady = function (model) {
+	var _v0 = _Utils_Tuple3(model.battleLocalSeed, model.battleLocalNonce, model.battleRemoteCommit);
+	if (((_v0.a.$ === 'Just') && (_v0.b.$ === 'Just')) && (_v0.c.$ === 'Just')) {
+		var seed = _v0.a.a;
+		var nonce = _v0.b.a;
+		if (model.battleLocalRevealSent) {
+			return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+		} else {
+			var updated = _Utils_update(
+				model,
+				{battlePhase: $author$project$Main$BattleRevealing, battleLocalRevealSent: true});
+			var packet = $elm$json$Json$Encode$object(
+				_List_fromArray(
+					[
+						_Utils_Tuple2(
+						't',
+						$elm$json$Json$Encode$string('reveal')),
+						_Utils_Tuple2(
+						'v',
+						$elm$json$Json$Encode$int($author$project$Main$battleRuleVersion)),
+						_Utils_Tuple2(
+						's',
+						$elm$json$Json$Encode$string(seed)),
+						_Utils_Tuple2(
+						'n',
+						$elm$json$Json$Encode$string(nonce)),
+						_Utils_Tuple2(
+						'o',
+						A2($elm$json$Json$Encode$list, $elm$json$Json$Encode$string, updated.battleSelection))
+					]));
+			return _Utils_Tuple2(
+				updated,
+				A2($author$project$Main$sendBattlePacket, updated.battlePeerId, packet));
+		}
+	} else {
+		return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+	}
+};
+var $author$project$Main$BattleCard = F4(
+	function (id, name, rarity, stats) {
+		return {id: id, name: name, stats: stats, rarity: rarity};
+	});
+var $author$project$Main$battleRarityDecoder = A2(
+	$elm$json$Json$Decode$andThen,
+	function (code) {
+		switch (code) {
+			case 0:
+				return $elm$json$Json$Decode$succeed($author$project$Main$Common);
+			case 1:
+				return $elm$json$Json$Decode$succeed($author$project$Main$Uncommon);
+			case 2:
+				return $elm$json$Json$Decode$succeed($author$project$Main$Rare);
+			case 3:
+				return $elm$json$Json$Decode$succeed($author$project$Main$Epic);
+			case 4:
+				return $elm$json$Json$Decode$succeed($author$project$Main$Legendary);
+			default:
+				return $elm$json$Json$Decode$fail('Unknown battle-card rarity.');
+		}
+	},
+	$elm$json$Json$Decode$int);
+var $author$project$Main$battleCardDecoder = A5(
+	$elm$json$Json$Decode$map4,
+	$author$project$Main$BattleCard,
+	A2($elm$json$Json$Decode$field, 'i', $elm$json$Json$Decode$string),
+	A2($elm$json$Json$Decode$field, 'n', $elm$json$Json$Decode$string),
+	A2($elm$json$Json$Decode$field, 'r', $author$project$Main$battleRarityDecoder),
+	A2(
+		$elm$json$Json$Decode$andThen,
+		function (stats) {
+			if ((((((stats.b && stats.b.b) && stats.b.b.b) && stats.b.b.b.b) && stats.b.b.b.b.b) && stats.b.b.b.b.b.b) && (!stats.b.b.b.b.b.b.b)) {
+				var health = stats.a;
+				var _v1 = stats.b;
+				var attack = _v1.a;
+				var _v2 = _v1.b;
+				var defense = _v2.a;
+				var _v3 = _v2.b;
+				var specialAttack = _v3.a;
+				var _v4 = _v3.b;
+				var specialDefense = _v4.a;
+				var _v5 = _v4.b;
+				var speed = _v5.a;
+				return $elm$json$Json$Decode$succeed(
+					A6($author$project$Main$Stats, health, attack, defense, specialAttack, specialDefense, speed));
+			} else {
+				return $elm$json$Json$Decode$fail('Battle card must include exactly six stats.');
+			}
+		},
+		A2(
+			$elm$json$Json$Decode$field,
+			's',
+			$elm$json$Json$Decode$list($elm$json$Json$Decode$int))));
+var $author$project$Main$battleDeckPacketDecoder = A3(
+	$elm$json$Json$Decode$map2,
+	$elm$core$Tuple$pair,
+	A2($elm$json$Json$Decode$field, 'v', $elm$json$Json$Decode$int),
+	A2(
+		$elm$json$Json$Decode$field,
+		'd',
+		$elm$json$Json$Decode$list($author$project$Main$battleCardDecoder)));
+var $author$project$Main$verifyBattleReveal = _Platform_outgoingPort('verifyBattleReveal', $elm$core$Basics$identity);
+var $author$project$Main$BattleReveal = F4(
+	function (version, seed, nonce, order) {
+		return {seed: seed, nonce: nonce, order: order, version: version};
+	});
+var $author$project$Main$battleRevealDataDecoder = A5(
+	$elm$json$Json$Decode$map4,
+	$author$project$Main$BattleReveal,
+	A2($elm$json$Json$Decode$field, 'v', $elm$json$Json$Decode$int),
+	A2($elm$json$Json$Decode$field, 's', $elm$json$Json$Decode$string),
+	A2($elm$json$Json$Decode$field, 'n', $elm$json$Json$Decode$string),
+	A2(
+		$elm$json$Json$Decode$field,
+		'o',
+		$elm$json$Json$Decode$list($elm$json$Json$Decode$string)));
+var $author$project$Main$maybeVerifyRemoteReveal = function (model) {
+	var _v0 = _Utils_Tuple2(model.battleRemoteCommit, model.battleRemoteReveal);
+	if ((_v0.a.$ === 'Just') && (_v0.b.$ === 'Just')) {
+		var commitment = _v0.a.a;
+		var reveal = _v0.b.a;
+		if (model.battleRevealCheckPending || (!_Utils_eq(model.battleRemoteSeed, $elm$core$Maybe$Nothing))) {
+			return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+		} else {
+			var _v1 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$battleRevealDataDecoder, reveal);
+			if (_v1.$ === 'Ok') {
+				var revealData = _v1.a;
+				var updated = _Utils_update(
+					model,
+					{battleRevealCheckPending: true});
+				return _Utils_Tuple2(
+					updated,
+					$author$project$Main$verifyBattleReveal(
+						$elm$json$Json$Encode$object(
+							_List_fromArray(
+								[
+									_Utils_Tuple2(
+									'version',
+									$elm$json$Json$Encode$int(revealData.version)),
+									_Utils_Tuple2(
+									'seed',
+									$elm$json$Json$Encode$string(revealData.seed)),
+									_Utils_Tuple2(
+									'nonce',
+									$elm$json$Json$Encode$string(revealData.nonce)),
+									_Utils_Tuple2(
+									'order',
+									A2($elm$json$Json$Encode$list, $elm$json$Json$Encode$string, revealData.order)),
+									_Utils_Tuple2(
+									'commit',
+									$elm$json$Json$Encode$string(commitment)),
+									_Utils_Tuple2(
+									'deckIds',
+									A2(
+										$elm$json$Json$Encode$list,
+										$elm$json$Json$Encode$string,
+										A2(
+											$elm$core$List$map,
+											function ($) {
+												return $.id;
+											},
+											model.battleOpponentDeck)))
+								]))));
+			} else {
+				return A2($author$project$Main$abortBattle, 'The opponent sent an unreadable seed reveal.', model);
+			}
+		}
+	} else {
+		return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+	}
+};
+var $author$project$Main$battleCommitPacketDecoder = A3(
+	$elm$json$Json$Decode$map2,
+	$elm$core$Tuple$pair,
+	A2($elm$json$Json$Decode$field, 'v', $elm$json$Json$Decode$int),
+	A2($elm$json$Json$Decode$field, 'h', $elm$json$Json$Decode$string));
+var $author$project$Main$battleResultPacketDecoder = A3(
+	$elm$json$Json$Decode$map2,
+	$elm$core$Tuple$pair,
+	A2($elm$json$Json$Decode$field, 'v', $elm$json$Json$Decode$int),
+	A2($elm$json$Json$Decode$field, 'h', $elm$json$Json$Decode$string));
+var $author$project$Main$receiveBattlePacket = F3(
+	function (packetType, value, model) {
+		switch (packetType) {
+			case 'deck':
+				var _v1 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$battleDeckPacketDecoder, value);
+				if (_v1.$ === 'Ok') {
+					var _v2 = _v1.a;
+					var version = _v2.a;
+					var deck = _v2.b;
+					if (!_Utils_eq(version, $author$project$Main$battleRuleVersion)) {
+						return A2($author$project$Main$abortBattle, 'The opponent uses a different battle rule version.', model);
+					} else {
+						var errors = $author$project$Main$validateBattleDeck(deck);
+						return (!$elm$core$List$isEmpty(errors)) ? A2(
+							$author$project$Main$abortBattle,
+							'The opponent\u0027s deck is invalid: ' + A2($elm$core$String$join, ' ', errors),
+							model) : (((!$elm$core$List$isEmpty(model.battleOpponentDeck)) && (!_Utils_eq(model.battleOpponentDeck, deck))) ? A2($author$project$Main$abortBattle, 'The opponent changed their deck after sharing it.', model) : $author$project$Main$maybeVerifyRemoteReveal(
+							_Utils_update(
+								model,
+								{battleError: '', battleOpponentDeck: deck})));
+					}
+				} else {
+					return A2($author$project$Main$abortBattle, 'The opponent sent an unreadable battle deck.', model);
+				}
+			case 'commit':
+				var _v3 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$battleCommitPacketDecoder, value);
+				if (_v3.$ === 'Ok') {
+					var _v4 = _v3.a;
+					var version = _v4.a;
+					var commitment = _v4.b;
+					if (!_Utils_eq(version, $author$project$Main$battleRuleVersion)) {
+						return A2($author$project$Main$abortBattle, 'The opponent uses a different battle rule version.', model);
+					} else {
+						if ($elm$core$String$length(commitment) !== 64) {
+							return A2($author$project$Main$abortBattle, 'The opponent sent a malformed battle commitment.', model);
+						} else {
+							var updated = _Utils_update(
+								model,
+								{
+									battlePhase: _Utils_eq(model.battlePhase, $author$project$Main$BattleIdle) ? $author$project$Main$BattleCommitted : model.battlePhase,
+									battleRemoteCommit: $elm$core$Maybe$Just(commitment)
+								});
+							var _v5 = $author$project$Main$sendLocalRevealIfReady(updated);
+							var withReveal = _v5.a;
+							var revealCmd = _v5.b;
+							var _v6 = $author$project$Main$maybeVerifyRemoteReveal(withReveal);
+							var ready = _v6.a;
+							var verifyCmd = _v6.b;
+							return _Utils_Tuple2(
+								ready,
+								$elm$core$Platform$Cmd$batch(
+									_List_fromArray(
+										[revealCmd, verifyCmd])));
+						}
+					}
+				} else {
+					return A2($author$project$Main$abortBattle, 'The opponent sent an unreadable battle commitment.', model);
+				}
+			case 'reveal':
+				return (!_Utils_eq(model.battleRemoteReveal, $elm$core$Maybe$Nothing)) ? _Utils_Tuple2(model, $elm$core$Platform$Cmd$none) : $author$project$Main$maybeVerifyRemoteReveal(
+					_Utils_update(
+						model,
+						{
+							battleRemoteReveal: $elm$core$Maybe$Just(value)
+						}));
+			case 'result':
+				var _v7 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$battleResultPacketDecoder, value);
+				if (_v7.$ === 'Ok') {
+					var _v8 = _v7.a;
+					var version = _v8.a;
+					var resultHash = _v8.b;
+					return (!_Utils_eq(version, $author$project$Main$battleRuleVersion)) ? A2($author$project$Main$abortBattle, 'The opponent uses a different battle rule version.', model) : (($elm$core$String$length(resultHash) !== 64) ? A2($author$project$Main$abortBattle, 'The opponent sent a malformed battle result hash.', model) : A2(
+						$author$project$Main$maybeFinalizeBattle,
+						_Utils_update(
+							model,
+							{
+								battleRemoteResultHash: $elm$core$Maybe$Just(resultHash)
+							}),
+						$elm$core$Platform$Cmd$none));
+				} else {
+					return A2($author$project$Main$abortBattle, 'The opponent sent an unreadable battle result.', model);
+				}
+			case 'prize':
+				return A2($author$project$Main$receivePrize, value, model);
+			case 'trade':
+				return A2($author$project$Main$receiveTrade, value, model);
+			case 'prizeAck':
+				var _v9 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$battleTransactionPacketDecoder, value);
+				if (_v9.$ === 'Ok') {
+					var _v10 = _v9.a;
+					var version = _v10.a;
+					var transactionId = _v10.b;
+					var fromExpectedPeer = A2(
+						$elm$core$Maybe$withDefault,
+						'',
+						A2(
+							$elm$core$Maybe$map,
+							function ($) {
+								return $.id;
+							},
+							model.connectedDevice));
+					var matchingEntry = $elm$core$List$head(
+						A2(
+							$elm$core$List$filter,
+							function (entry) {
+								return _Utils_eq(entry.transactionId, transactionId);
+							},
+							model.prizeOutbox));
+					if (matchingEntry.$ === 'Just') {
+						var entry = matchingEntry.a;
+						if ((!_Utils_eq(version, $author$project$Main$battleRuleVersion)) || (!_Utils_eq(entry.peerId, fromExpectedPeer))) {
+							return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+						} else {
+							var updated = _Utils_update(
+								model,
+								{
+									log: A2($elm$core$List$cons, 'Prize delivery confirmed for ' + (entry.card.name + '.'), model.log),
+									prizeOutbox: A2(
+										$elm$core$List$filter,
+										function (pending) {
+											return !_Utils_eq(pending.transactionId, transactionId);
+										},
+										model.prizeOutbox)
+								});
+							return _Utils_Tuple2(
+								updated,
+								$author$project$Main$saveState(
+									$author$project$Main$encodeState(updated)));
+						}
+					} else {
+						return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+					}
+				} else {
+					return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+				}
+			case 'card':
+				return A2($author$project$Main$receiveTradeCard, value, model);
+			case 'tradeAck':
+				return A2($author$project$Main$receiveTradeAck, value, model);
+			default:
+				return _Utils_Tuple2(
+					_Utils_update(
+						model,
+						{
+							log: A2($elm$core$List$cons, 'An unknown Bluetooth message was ignored.', model.log)
+						}),
+					$elm$core$Platform$Cmd$none);
+		}
+	});
+var $author$project$Main$tradeTransferPacket = function (entry) {
+	return $elm$json$Json$Encode$object(
+		_List_fromArray(
+			[
+				_Utils_Tuple2(
+				't',
+				$elm$json$Json$Encode$string('trade')),
+				_Utils_Tuple2(
+				'v',
+				$elm$json$Json$Encode$int($author$project$Main$battleRuleVersion)),
+				_Utils_Tuple2(
+				'x',
+				$elm$json$Json$Encode$string(entry.transactionId)),
+				_Utils_Tuple2(
+				'c',
+				$author$project$Main$prizeCardPacket(entry.card))
+			]));
+};
+var $author$project$Main$optionalErrorDecoder = $elm$json$Json$Decode$oneOf(
+	_List_fromArray(
+		[
+			A2(
+			$elm$json$Json$Decode$map,
+			$elm$core$Maybe$Just,
+			A2($elm$json$Json$Decode$field, 'error', $elm$json$Json$Decode$string)),
+			$elm$json$Json$Decode$succeed($elm$core$Maybe$Nothing)
+		]));
+var $author$project$Main$battlePreparedDecoder = $author$project$Main$optionalErrorDecoder;
+var $elm$core$List$singleton = function (value) {
+	return _List_fromArray(
+		[value]);
+};
+var $author$project$Main$localRevealPacket = function (model) {
+	var _v0 = _Utils_Tuple2(model.battleLocalSeed, model.battleLocalNonce);
+	if ((_v0.a.$ === 'Just') && (_v0.b.$ === 'Just')) {
+		var seed = _v0.a.a;
+		var nonce = _v0.b.a;
+		return $elm$core$Maybe$Just(
+			$elm$json$Json$Encode$object(
+				_List_fromArray(
+					[
+						_Utils_Tuple2(
+						't',
+						$elm$json$Json$Encode$string('reveal')),
+						_Utils_Tuple2(
+						'v',
+						$elm$json$Json$Encode$int($author$project$Main$battleRuleVersion)),
+						_Utils_Tuple2(
+						's',
+						$elm$json$Json$Encode$string(seed)),
+						_Utils_Tuple2(
+						'n',
+						$elm$json$Json$Encode$string(nonce)),
+						_Utils_Tuple2(
+						'o',
+						A2($elm$json$Json$Encode$list, $elm$json$Json$Encode$string, model.battleSelection))
+					])));
+	} else {
+		return $elm$core$Maybe$Nothing;
+	}
+};
+var $author$project$Main$battleRecoveryPackets = function (model) {
+	if (model.battleFinalized) {
+		return _List_Nil;
+	} else {
+		var _v0 = model.battleLocalCommit;
+		if (_v0.$ === 'Nothing') {
+			return _List_Nil;
+		} else {
+			var commitment = _v0.a;
+			return _Utils_ap(
+				_List_fromArray(
+					[
+						$author$project$Main$localDeckPacket(model),
+						$elm$json$Json$Encode$object(
+						_List_fromArray(
+							[
+								_Utils_Tuple2(
+								't',
+								$elm$json$Json$Encode$string('commit')),
+								_Utils_Tuple2(
+								'v',
+								$elm$json$Json$Encode$int($author$project$Main$battleRuleVersion)),
+								_Utils_Tuple2(
+								'h',
+								$elm$json$Json$Encode$string(commitment))
+							]))
+					]),
+				_Utils_ap(
+					model.battleLocalRevealSent ? A2(
+						$elm$core$Maybe$withDefault,
+						_List_Nil,
+						A2(
+							$elm$core$Maybe$map,
+							$elm$core$List$singleton,
+							$author$project$Main$localRevealPacket(model))) : _List_Nil,
+					A2(
+						$elm$core$Maybe$withDefault,
+						_List_Nil,
+						A2(
+							$elm$core$Maybe$map,
+							function (resultHash) {
+								return _List_fromArray(
+									[
+										$elm$json$Json$Encode$object(
+										_List_fromArray(
+											[
+												_Utils_Tuple2(
+												't',
+												$elm$json$Json$Encode$string('result')),
+												_Utils_Tuple2(
+												'v',
+												$elm$json$Json$Encode$int($author$project$Main$battleRuleVersion)),
+												_Utils_Tuple2(
+												'h',
+												$elm$json$Json$Encode$string(resultHash))
+											]))
+									]);
+							},
+							model.battleLocalResultHash))));
+		}
+	}
+};
+var $elm$json$Json$Decode$map7 = _Json_map7;
+var $elm$json$Json$Decode$float = _Json_decodeFloat;
+var $author$project$Main$DuelResult = F4(
+	function (winner, rounds, hpA, hpB) {
+		return {hpA: hpA, hpB: hpB, rounds: rounds, winner: winner};
+	});
+var $author$project$Main$BattleResult = F7(
+	function (scoreA, scoreB, winner, prizeIndex, duels, speedA, speedB) {
+		return {duels: duels, scoreA: scoreA, scoreB: scoreB, speedA: speedA, speedB: speedB, winner: winner, prizeIndex: prizeIndex};
+	});
+var $author$project$Main$battleResultDecoder = A8(
+	$elm$json$Json$Decode$map7,
+	$author$project$Main$BattleResult,
+	A2($elm$json$Json$Decode$field, 'scoreA', $elm$json$Json$Decode$float),
+	A2($elm$json$Json$Decode$field, 'scoreB', $elm$json$Json$Decode$float),
+	A2($elm$json$Json$Decode$field, 'winner', $elm$json$Json$Decode$string),
+	A2($elm$json$Json$Decode$field, 'prizeIndex', $elm$json$Json$Decode$int),
+	A2(
+		$elm$json$Json$Decode$field,
+		'duels',
+		$elm$json$Json$Decode$list(
+			A5(
+				$elm$json$Json$Decode$map4,
+				$author$project$Main$DuelResult,
+				A2($elm$json$Json$Decode$field, 'winner', $elm$json$Json$Decode$string),
+				A2($elm$json$Json$Decode$field, 'rounds', $elm$json$Json$Decode$int),
+				A2($elm$json$Json$Decode$field, 'hpA', $elm$json$Json$Decode$int),
+				A2($elm$json$Json$Decode$field, 'hpB', $elm$json$Json$Decode$int)))),
+	A2($elm$json$Json$Decode$field, 'speedA', $elm$json$Json$Decode$int),
+	A2($elm$json$Json$Decode$field, 'speedB', $elm$json$Json$Decode$int));
+var $author$project$Main$battleResolvedDecoder = A4(
+	$elm$json$Json$Decode$map3,
+	F3(
+		function (error, result, hash) {
+			return _Utils_Tuple3(error, result, hash);
+		}),
+	$author$project$Main$optionalErrorDecoder,
+	$elm$json$Json$Decode$oneOf(
+		_List_fromArray(
+			[
+				A2($elm$json$Json$Decode$map, $elm$core$Maybe$Just, $author$project$Main$battleResultDecoder),
+				$elm$json$Json$Decode$succeed($elm$core$Maybe$Nothing)
+			])),
+	$elm$json$Json$Decode$oneOf(
+		_List_fromArray(
+			[
+				A2($elm$json$Json$Decode$field, 'hash', $elm$json$Json$Decode$string),
+				$elm$json$Json$Decode$succeed('')
+			])));
+var $author$project$Main$BattleWaitingForResult = {$: 'BattleWaitingForResult'};
+var $author$project$Main$battleWriteResultDecoder = A3(
+	$elm$json$Json$Decode$map2,
+	F2(
+		function (success, status) {
+			return _Utils_Tuple2(success, status);
+		}),
+	A2($elm$json$Json$Decode$field, 'success', $elm$json$Json$Decode$bool),
+	A2($elm$json$Json$Decode$field, 'status', $elm$json$Json$Decode$string));
+var $author$project$Main$battlePreparedDataDecoder = A4(
+	$elm$json$Json$Decode$map3,
+	F3(
+		function (seed, nonce, commitment) {
+			return _Utils_Tuple3(seed, nonce, commitment);
+		}),
+	A2($elm$json$Json$Decode$field, 'seed', $elm$json$Json$Decode$string),
+	A2($elm$json$Json$Decode$field, 'nonce', $elm$json$Json$Decode$string),
+	A2($elm$json$Json$Decode$field, 'commit', $elm$json$Json$Decode$string));
+var $author$project$Main$BattleRevealCheck = F5(
+	function (valid, seed, nonce, order, error) {
+		return {seed: seed, error: error, nonce: nonce, order: order, valid: valid};
+	});
+var $author$project$Main$battleRevealResultDecoder = A6(
+	$elm$json$Json$Decode$map5,
+	$author$project$Main$BattleRevealCheck,
+	A2($elm$json$Json$Decode$field, 'valid', $elm$json$Json$Decode$bool),
+	$elm$json$Json$Decode$oneOf(
+		_List_fromArray(
+			[
+				A2($elm$json$Json$Decode$field, 'seed', $elm$json$Json$Decode$string),
+				$elm$json$Json$Decode$succeed('')
+			])),
+	$elm$json$Json$Decode$oneOf(
+		_List_fromArray(
+			[
+				A2($elm$json$Json$Decode$field, 'nonce', $elm$json$Json$Decode$string),
+				$elm$json$Json$Decode$succeed('')
+			])),
+	$elm$json$Json$Decode$oneOf(
+		_List_fromArray(
+			[
+				A2(
+				$elm$json$Json$Decode$field,
+				'order',
+				$elm$json$Json$Decode$list($elm$json$Json$Decode$string)),
+				$elm$json$Json$Decode$succeed(_List_Nil)
+			])),
+	$elm$json$Json$Decode$oneOf(
+		_List_fromArray(
+			[
+				A2($elm$json$Json$Decode$field, 'error', $elm$json$Json$Decode$string),
+				$elm$json$Json$Decode$succeed('')
+			])));
 var $author$project$Main$update = F2(
 	function (msg, model) {
 		switch (msg.$) {
@@ -8019,49 +10401,53 @@ var $author$project$Main$update = F2(
 						$author$project$Main$encodeState(newModel)));
 			case 'DiscardCard':
 				var cardId = msg.a;
-				var discarded = $elm$core$List$head(
-					A2(
-						$elm$core$List$filter,
-						function (card) {
-							return _Utils_eq(card.id, cardId);
-						},
-						model.collection));
-				var tokensGained = A2(
-					$elm$core$Maybe$withDefault,
-					0,
-					A2(
-						$elm$core$Maybe$map,
+				if ($author$project$Main$battleLocked(model) && A2($elm$core$List$member, cardId, model.battleSelection)) {
+					return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+				} else {
+					var discarded = $elm$core$List$head(
 						A2(
-							$elm$core$Basics$composeR,
-							function ($) {
-								return $.rarity;
-							},
-							$author$project$Main$tokensForRarity),
-						discarded));
-				var newModel = _Utils_update(
-					model,
-					{
-						tokens: model.tokens + tokensGained,
-						lastDrawn: A2(
 							$elm$core$List$filter,
 							function (card) {
-								return !_Utils_eq(card.id, cardId);
+								return _Utils_eq(card.id, cardId);
 							},
-							model.lastDrawn),
-						collection: A2(
-							$elm$core$List$filter,
-							function (card) {
-								return !_Utils_eq(card.id, cardId);
-							},
-							model.collection),
-						selectedCardId: _Utils_eq(
-							model.selectedCardId,
-							$elm$core$Maybe$Just(cardId)) ? $elm$core$Maybe$Nothing : model.selectedCardId
-					});
-				return _Utils_Tuple2(
-					newModel,
-					$author$project$Main$saveState(
-						$author$project$Main$encodeState(newModel)));
+							model.collection));
+					var tokensGained = A2(
+						$elm$core$Maybe$withDefault,
+						0,
+						A2(
+							$elm$core$Maybe$map,
+							A2(
+								$elm$core$Basics$composeR,
+								function ($) {
+									return $.rarity;
+								},
+								$author$project$Main$tokensForRarity),
+							discarded));
+					var newModel = _Utils_update(
+						model,
+						{
+							tokens: model.tokens + tokensGained,
+							lastDrawn: A2(
+								$elm$core$List$filter,
+								function (card) {
+									return !_Utils_eq(card.id, cardId);
+								},
+								model.lastDrawn),
+							collection: A2(
+								$elm$core$List$filter,
+								function (card) {
+									return !_Utils_eq(card.id, cardId);
+								},
+								model.collection),
+							selectedCardId: _Utils_eq(
+								model.selectedCardId,
+								$elm$core$Maybe$Just(cardId)) ? $elm$core$Maybe$Nothing : model.selectedCardId
+						});
+					return _Utils_Tuple2(
+						newModel,
+						$author$project$Main$saveState(
+							$author$project$Main$encodeState(newModel)));
+				}
 			case 'Tick':
 				var time = msg.a;
 				return _Utils_Tuple2(
@@ -8147,7 +10533,13 @@ var $author$project$Main$update = F2(
 						model.discoveredDevices));
 				if (device.$ === 'Just') {
 					var found = device.a;
-					return _Utils_Tuple2(
+					return ($author$project$Main$battleLocked(model) && (!_Utils_eq(
+						model.battlePeerId,
+						$elm$core$Maybe$Just(deviceId)))) ? _Utils_Tuple2(
+						_Utils_update(
+							model,
+							{battleError: 'Finish or reconnect to the current battle opponent first.'}),
+						$elm$core$Platform$Cmd$none) : _Utils_Tuple2(
 						_Utils_update(
 							model,
 							{
@@ -8164,6 +10556,44 @@ var $author$project$Main$update = F2(
 				var _v4 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$connectionDecoder, value);
 				if (_v4.$ === 'Ok') {
 					var connection = _v4.a;
+					var retryTradeOutbox = connection.connected ? $elm$core$Platform$Cmd$batch(
+						A2(
+							$elm$core$List$map,
+							function (entry) {
+								return A2(
+									$author$project$Main$sendBattlePacket,
+									$elm$core$Maybe$Just(entry.peerId),
+									$author$project$Main$tradeTransferPacket(entry));
+							},
+							A2(
+								$elm$core$List$filter,
+								function (entry) {
+									return _Utils_eq(entry.peerId, connection.deviceId);
+								},
+								model.tradeOutbox))) : $elm$core$Platform$Cmd$none;
+					var retryPrizeOutbox = connection.connected ? $elm$core$Platform$Cmd$batch(
+						A2(
+							$elm$core$List$map,
+							function (entry) {
+								return A2(
+									$author$project$Main$sendBattlePacket,
+									$elm$core$Maybe$Just(entry.peerId),
+									$author$project$Main$prizeTransferPacket(entry));
+							},
+							A2(
+								$elm$core$List$filter,
+								function (entry) {
+									return _Utils_eq(entry.peerId, connection.deviceId);
+								},
+								model.prizeOutbox))) : $elm$core$Platform$Cmd$none;
+					var recoverBattle = (connection.connected && _Utils_eq(
+						model.battlePeerId,
+						$elm$core$Maybe$Just(connection.deviceId))) ? $elm$core$Platform$Cmd$batch(
+						A2(
+							$elm$core$List$map,
+							$author$project$Main$sendBattlePacket(
+								$elm$core$Maybe$Just(connection.deviceId)),
+							$author$project$Main$battleRecoveryPackets(model))) : $elm$core$Platform$Cmd$none;
 					var connected = connection.connected ? $elm$core$Maybe$Just(
 						A2($author$project$Main$Device, connection.deviceId, connection.name)) : $elm$core$Maybe$Nothing;
 					return _Utils_Tuple2(
@@ -8171,11 +10601,14 @@ var $author$project$Main$update = F2(
 							model,
 							{
 								log: A2($elm$core$List$cons, connection.status, model.log),
+								battlePeerId: connection.connected ? $elm$core$Maybe$Just(connection.deviceId) : model.battlePeerId,
 								pendingTradeId: connection.connected ? model.pendingTradeId : $elm$core$Maybe$Nothing,
 								connectedDevice: connected,
 								connectionStatus: connection.status
 							}),
-						$elm$core$Platform$Cmd$none);
+						$elm$core$Platform$Cmd$batch(
+							_List_fromArray(
+								[retryPrizeOutbox, retryTradeOutbox, recoverBattle])));
 				} else {
 					return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
 				}
@@ -8206,30 +10639,85 @@ var $author$project$Main$update = F2(
 				}
 			case 'OfferCard':
 				var cardId = msg.a;
-				var _v6 = _Utils_Tuple3(
-					model.connectedDevice,
-					model.pendingTradeId,
-					$elm$core$List$head(
-						A2(
-							$elm$core$List$filter,
-							function (card) {
-								return _Utils_eq(card.id, cardId);
-							},
-							model.collection)));
-				if (((_v6.a.$ === 'Just') && (_v6.b.$ === 'Nothing')) && (_v6.c.$ === 'Just')) {
-					var _v7 = _v6.b;
-					var card = _v6.c.a;
-					return _Utils_Tuple2(
-						_Utils_update(
+				if ($author$project$Main$battleLocked(model) && A2($elm$core$List$member, cardId, model.battleSelection)) {
+					return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+				} else {
+					var _v6 = _Utils_Tuple3(
+						model.connectedDevice,
+						model.pendingTradeId,
+						$elm$core$List$head(
+							A2(
+								$elm$core$List$filter,
+								function (card) {
+									return _Utils_eq(card.id, cardId);
+								},
+								model.collection)));
+					if (((_v6.a.$ === 'Just') && (_v6.b.$ === 'Nothing')) && (_v6.c.$ === 'Just')) {
+						var peer = _v6.a.a;
+						var _v7 = _v6.b;
+						var card = _v6.c.a;
+						var existingTransfer = $elm$core$List$head(
+							A2(
+								$elm$core$List$filter,
+								function (entry) {
+									return _Utils_eq(entry.card.id, cardId);
+								},
+								model.tradeOutbox));
+						var alreadyQueuedForAnotherPeer = A2(
+							$elm$core$Maybe$withDefault,
+							false,
+							A2(
+								$elm$core$Maybe$map,
+								function (entry) {
+									return !_Utils_eq(entry.peerId, peer.id);
+								},
+								existingTransfer));
+						var transfer = A2(
+							$elm$core$Maybe$withDefault,
+							A3(
+								$author$project$Main$PendingCardTransfer,
+								'trade-' + ($elm$core$String$fromInt(model.currentTime) + ('-' + card.id)),
+								peer.id,
+								card),
+							existingTransfer);
+						var updated = alreadyQueuedForAnotherPeer ? model : _Utils_update(
 							model,
 							{
-								log: A2($elm$core$List$cons, 'Sending ' + (card.name + '...'), model.log),
+								log: A2($elm$core$List$cons, 'Sending ' + (card.name + (' to ' + (peer.name + '...'))), model.log),
+								tradeOutbox: _Utils_eq(existingTransfer, $elm$core$Maybe$Nothing) ? A2($elm$core$List$cons, transfer, model.tradeOutbox) : model.tradeOutbox,
 								pendingTradeId: $elm$core$Maybe$Just(cardId)
-							}),
-						$author$project$Main$sendTradeData(
-							$author$project$Main$encodeTradeCard(card)));
-				} else {
-					return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+							});
+						return alreadyQueuedForAnotherPeer ? _Utils_Tuple2(
+							_Utils_update(
+								model,
+								{
+									log: A2($elm$core$List$cons, 'This card is already queued for delivery to another player.', model.log)
+								}),
+							$elm$core$Platform$Cmd$none) : _Utils_Tuple2(
+							updated,
+							$elm$core$Platform$Cmd$batch(
+								_List_fromArray(
+									[
+										$author$project$Main$saveState(
+										$author$project$Main$encodeState(updated)),
+										$author$project$Main$sendTradeData(
+										$elm$json$Json$Encode$object(
+											_List_fromArray(
+												[
+													_Utils_Tuple2(
+													'peerId',
+													$elm$json$Json$Encode$string(peer.id)),
+													_Utils_Tuple2(
+													'id',
+													$elm$json$Json$Encode$string(cardId)),
+													_Utils_Tuple2(
+													'packet',
+													$author$project$Main$tradeTransferPacket(transfer))
+												])))
+									])));
+					} else {
+						return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+					}
 				}
 			case 'TradeUpdated':
 				var value = msg.a;
@@ -8239,77 +10727,69 @@ var $author$project$Main$update = F2(
 					var cardId = _v9.a;
 					var succeeded = _v9.b;
 					var status = _v9.c;
-					var newModel = succeeded ? _Utils_update(
-						model,
-						{
-							log: A2($elm$core$List$cons, status, model.log),
-							lastDrawn: A2(
-								$elm$core$List$filter,
-								function (card) {
-									return !_Utils_eq(card.id, cardId);
-								},
-								model.lastDrawn),
-							collection: A2(
-								$elm$core$List$filter,
-								function (card) {
-									return !_Utils_eq(card.id, cardId);
-								},
-								model.collection),
-							pendingTradeId: $elm$core$Maybe$Nothing,
-							selectedCardId: _Utils_eq(
-								model.selectedCardId,
-								$elm$core$Maybe$Just(cardId)) ? $elm$core$Maybe$Nothing : model.selectedCardId
-						}) : _Utils_update(
-						model,
-						{
-							log: A2($elm$core$List$cons, status, model.log),
-							pendingTradeId: $elm$core$Maybe$Nothing
-						});
-					return _Utils_Tuple2(
-						newModel,
-						succeeded ? $author$project$Main$saveState(
-							$author$project$Main$encodeState(newModel)) : $elm$core$Platform$Cmd$none);
+					return (!_Utils_eq(
+						model.pendingTradeId,
+						$elm$core$Maybe$Just(cardId))) ? _Utils_Tuple2(model, $elm$core$Platform$Cmd$none) : _Utils_Tuple2(
+						_Utils_update(
+							model,
+							{
+								log: A2(
+									$elm$core$List$cons,
+									succeeded ? (status + ' Waiting for the other device to confirm.') : status,
+									model.log),
+								pendingTradeId: $elm$core$Maybe$Nothing
+							}),
+						$elm$core$Platform$Cmd$none);
 				} else {
 					return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
 				}
 			case 'DataReceived':
 				var value = msg.a;
-				var _v10 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$tradeCardDecoder, value);
+				var _v10 = A2(
+					$elm$json$Json$Decode$decodeValue,
+					A2($elm$json$Json$Decode$field, 't', $elm$json$Json$Decode$string),
+					value);
 				if (_v10.$ === 'Ok') {
-					var card = _v10.a;
-					if (A2(
-						$elm$core$List$any,
-						function (owned) {
-							return _Utils_eq(owned.id, card.id);
-						},
-						model.collection)) {
+					var packetType = _v10.a;
+					return A3($author$project$Main$receiveBattlePacket, packetType, value, model);
+				} else {
+					var _v11 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$tradeCardDecoder, value);
+					if (_v11.$ === 'Ok') {
+						var card = _v11.a;
+						if (A2(
+							$elm$core$List$any,
+							function (owned) {
+								return _Utils_eq(owned.id, card.id);
+							},
+							model.collection)) {
+							return _Utils_Tuple2(
+								_Utils_update(
+									model,
+									{
+										log: A2($elm$core$List$cons, 'Duplicate card transfer ignored: ' + card.name, model.log)
+									}),
+								$elm$core$Platform$Cmd$none);
+						} else {
+							var newModel = _Utils_update(
+								model,
+								{
+									log: A2($elm$core$List$cons, 'Received ' + card.name, model.log),
+									collection: A2($elm$core$List$cons, card, model.collection)
+								});
+							return _Utils_Tuple2(
+								newModel,
+								$author$project$Main$saveState(
+									$author$project$Main$encodeState(newModel)));
+						}
+					} else {
 						return _Utils_Tuple2(
 							_Utils_update(
 								model,
 								{
-									log: A2($elm$core$List$cons, 'Duplicate card transfer ignored: ' + card.name, model.log)
+									log: A2($elm$core$List$cons, 'A nearby device sent an unreadable card; it was ignored.', model.log)
 								}),
 							$elm$core$Platform$Cmd$none);
-					} else {
-						var newModel = _Utils_update(
-							model,
-							{
-								log: A2($elm$core$List$cons, 'Received ' + card.name, model.log),
-								collection: A2($elm$core$List$cons, card, model.collection)
-							});
-						return _Utils_Tuple2(
-							newModel,
-							$author$project$Main$saveState(
-								$author$project$Main$encodeState(newModel)));
 					}
-				} else {
-					return _Utils_Tuple2(
-						_Utils_update(
-							model,
-							{
-								log: A2($elm$core$List$cons, 'A nearby device sent an unreadable card; it was ignored.', model.log)
-							}),
-						$elm$core$Platform$Cmd$none);
 				}
 			case 'StateLoaded':
 				var value = msg.a;
@@ -8324,7 +10804,33 @@ var $author$project$Main$update = F2(
 								$elm$core$Basics$max,
 								saved.nextCardId,
 								$elm$core$List$length(saved.collection)),
-							lastDrawTime: saved.lastDrawTime
+							prizeOutbox: saved.prizeOutbox,
+							tradeOutbox: saved.tradeOutbox,
+							lastDrawTime: saved.lastDrawTime,
+							pendingTradeId: A2(
+								$elm$core$Maybe$map,
+								A2(
+									$elm$core$Basics$composeR,
+									function ($) {
+										return $.card;
+									},
+									function ($) {
+										return $.id;
+									}),
+								$elm$core$List$head(saved.tradeOutbox)),
+							battleSelection: A2(
+								$elm$core$List$filter,
+								function (cardId) {
+									return A2(
+										$elm$core$List$any,
+										function (card) {
+											return _Utils_eq(card.id, cardId);
+										},
+										saved.collection);
+								},
+								saved.battleSelection),
+							receivedPrizeTransactions: saved.receivedPrizeTransactions,
+							receivedTradeTransactions: saved.receivedTradeTransactions
 						}),
 					$elm$core$Platform$Cmd$none);
 			case 'ChangeTab':
@@ -8374,12 +10880,301 @@ var $author$project$Main$update = F2(
 							selectedCardId: $elm$core$Maybe$Just(cardId)
 						}),
 					$elm$core$Platform$Cmd$none);
-			default:
+			case 'CloseCardDetails':
 				return _Utils_Tuple2(
 					_Utils_update(
 						model,
 						{selectedCardId: $elm$core$Maybe$Nothing}),
 					$elm$core$Platform$Cmd$none);
+			case 'ToggleBattleCard':
+				var cardId = msg.a;
+				if ($author$project$Main$battleLocked(model) || (!A2(
+					$elm$core$List$any,
+					function (card) {
+						return _Utils_eq(card.id, cardId);
+					},
+					model.collection))) {
+					return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+				} else {
+					var selection = A2($elm$core$List$member, cardId, model.battleSelection) ? A2(
+						$elm$core$List$filter,
+						$elm$core$Basics$neq(cardId),
+						model.battleSelection) : (($elm$core$List$length(model.battleSelection) < 6) ? _Utils_ap(
+						model.battleSelection,
+						_List_fromArray(
+							[cardId])) : model.battleSelection);
+					var newModel = _Utils_update(
+						model,
+						{battleError: '', battleSelection: selection});
+					return _Utils_Tuple2(
+						newModel,
+						$author$project$Main$saveState(
+							$author$project$Main$encodeState(newModel)));
+				}
+			case 'MoveBattleCard':
+				var cardId = msg.a;
+				var offset = msg.b;
+				if ($author$project$Main$battleLocked(model)) {
+					return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+				} else {
+					var newSelection = A3($author$project$Main$moveSelectedCard, cardId, offset, model.battleSelection);
+					var updated = _Utils_update(
+						model,
+						{battleSelection: newSelection});
+					return _Utils_Tuple2(
+						updated,
+						$author$project$Main$saveState(
+							$author$project$Main$encodeState(updated)));
+				}
+			case 'StartBattle':
+				var deckErrors = $author$project$Main$validateBattleDeck(
+					$author$project$Main$battleDeck(model));
+				if (_Utils_eq(model.connectedDevice, $elm$core$Maybe$Nothing)) {
+					return _Utils_Tuple2(
+						_Utils_update(
+							model,
+							{battleError: 'Connect to the other player in the Trading tab before starting.'}),
+						$elm$core$Platform$Cmd$none);
+				} else {
+					if ($author$project$Main$battleLocked(model) || _Utils_eq(model.battlePhase, $author$project$Main$BattlePreparing)) {
+						return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+					} else {
+						if (!$elm$core$List$isEmpty(deckErrors)) {
+							return _Utils_Tuple2(
+								_Utils_update(
+									model,
+									{
+										battleError: A2($elm$core$String$join, ' ', deckErrors)
+									}),
+								$elm$core$Platform$Cmd$none);
+						} else {
+							var peerId = A2(
+								$elm$core$Maybe$map,
+								function ($) {
+									return $.id;
+								},
+								model.connectedDevice);
+							var fresh = $author$project$Main$resetBattleSession(model);
+							var ready = _Utils_update(
+								fresh,
+								{battleError: '', battlePhase: $author$project$Main$BattlePreparing, battlePeerId: peerId});
+							return _Utils_Tuple2(
+								ready,
+								$author$project$Main$prepareBattle(
+									$elm$json$Json$Encode$object(
+										_List_fromArray(
+											[
+												_Utils_Tuple2(
+												'version',
+												$elm$json$Json$Encode$int($author$project$Main$battleRuleVersion)),
+												_Utils_Tuple2(
+												'order',
+												A2($elm$json$Json$Encode$list, $elm$json$Json$Encode$string, ready.battleSelection))
+											]))));
+						}
+					}
+				}
+			case 'BattlePrepared':
+				var value = msg.a;
+				var _v13 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$battlePreparedDecoder, value);
+				if (_v13.$ === 'Ok') {
+					if (_v13.a.$ === 'Just') {
+						var message = _v13.a.a;
+						return _Utils_Tuple2(
+							_Utils_update(
+								model,
+								{
+									log: A2($elm$core$List$cons, message, model.log),
+									battleError: message,
+									battlePhase: $author$project$Main$BattleAborted
+								}),
+							$elm$core$Platform$Cmd$none);
+					} else {
+						var _v14 = _v13.a;
+						var _v15 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$battlePreparedDataDecoder, value);
+						if (_v15.$ === 'Ok') {
+							var _v16 = _v15.a;
+							var seed = _v16.a;
+							var nonce = _v16.b;
+							var commitment = _v16.c;
+							var commitPacket = $elm$json$Json$Encode$object(
+								_List_fromArray(
+									[
+										_Utils_Tuple2(
+										't',
+										$elm$json$Json$Encode$string('commit')),
+										_Utils_Tuple2(
+										'v',
+										$elm$json$Json$Encode$int($author$project$Main$battleRuleVersion)),
+										_Utils_Tuple2(
+										'h',
+										$elm$json$Json$Encode$string(commitment))
+									]));
+							var committed = _Utils_update(
+								model,
+								{
+									battlePhase: $author$project$Main$BattleCommitted,
+									battleLocalSeed: $elm$core$Maybe$Just(seed),
+									battleLocalNonce: $elm$core$Maybe$Just(nonce),
+									battleLocalCommit: $elm$core$Maybe$Just(commitment)
+								});
+							var deckPacket = $author$project$Main$localDeckPacket(committed);
+							var _v17 = $author$project$Main$sendLocalRevealIfReady(committed);
+							var withReveal = _v17.a;
+							var revealCmd = _v17.b;
+							var _v18 = $author$project$Main$maybeVerifyRemoteReveal(withReveal);
+							var ready = _v18.a;
+							var verifyCmd = _v18.b;
+							return _Utils_Tuple2(
+								ready,
+								$elm$core$Platform$Cmd$batch(
+									_List_fromArray(
+										[
+											A2($author$project$Main$sendBattlePacket, ready.battlePeerId, deckPacket),
+											A2($author$project$Main$sendBattlePacket, ready.battlePeerId, commitPacket),
+											revealCmd,
+											verifyCmd
+										])));
+						} else {
+							return _Utils_Tuple2(
+								_Utils_update(
+									model,
+									{battleError: 'Could not create the battle commitment.', battlePhase: $author$project$Main$BattleAborted}),
+								$elm$core$Platform$Cmd$none);
+						}
+					}
+				} else {
+					return _Utils_Tuple2(
+						_Utils_update(
+							model,
+							{battleError: 'Could not create the battle commitment.', battlePhase: $author$project$Main$BattleAborted}),
+						$elm$core$Platform$Cmd$none);
+				}
+			case 'BattleRevealChecked':
+				var value = msg.a;
+				var _v19 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$battleRevealResultDecoder, value);
+				if (_v19.$ === 'Ok') {
+					var checked = _v19.a;
+					if (checked.valid) {
+						var updated = _Utils_update(
+							model,
+							{
+								battlePhase: $author$project$Main$BattleResolving,
+								battleRemoteSeed: $elm$core$Maybe$Just(checked.seed),
+								battleRemoteNonce: $elm$core$Maybe$Just(checked.nonce),
+								battleRemoteOrder: checked.order,
+								battleRevealCheckPending: false
+							});
+						return $author$project$Main$maybeResolveBattle(updated);
+					} else {
+						return _Utils_Tuple2(
+							_Utils_update(
+								model,
+								{
+									log: A2(
+										$elm$core$List$cons,
+										(checked.error === '') ? 'The opponent\u0027s seed reveal was invalid.' : checked.error,
+										model.log),
+									battleError: checked.error,
+									battlePhase: $author$project$Main$BattleAborted,
+									battleRevealCheckPending: false
+								}),
+							$elm$core$Platform$Cmd$none);
+					}
+				} else {
+					return _Utils_Tuple2(
+						_Utils_update(
+							model,
+							{battleError: 'Could not verify the opponent\u0027s battle reveal.', battlePhase: $author$project$Main$BattleAborted}),
+						$elm$core$Platform$Cmd$none);
+				}
+			case 'BattleResolved':
+				var value = msg.a;
+				var _v20 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$battleResolvedDecoder, value);
+				if (_v20.$ === 'Ok') {
+					if (_v20.a.a.$ === 'Just') {
+						var _v23 = _v20.a;
+						var error = _v23.a.a;
+						return _Utils_Tuple2(
+							_Utils_update(
+								model,
+								{
+									log: A2($elm$core$List$cons, error, model.log),
+									battleError: error,
+									battlePhase: $author$project$Main$BattleAborted
+								}),
+							$elm$core$Platform$Cmd$none);
+					} else {
+						if (_v20.a.b.$ === 'Just') {
+							var _v21 = _v20.a;
+							var _v22 = _v21.a;
+							var result = _v21.b.a;
+							var resultHash = _v21.c;
+							var updated = _Utils_update(
+								model,
+								{
+									battlePhase: $author$project$Main$BattleWaitingForResult,
+									battleResult: $elm$core$Maybe$Just(result),
+									battleLocalResultHash: $elm$core$Maybe$Just(resultHash)
+								});
+							var packet = $elm$json$Json$Encode$object(
+								_List_fromArray(
+									[
+										_Utils_Tuple2(
+										't',
+										$elm$json$Json$Encode$string('result')),
+										_Utils_Tuple2(
+										'v',
+										$elm$json$Json$Encode$int($author$project$Main$battleRuleVersion)),
+										_Utils_Tuple2(
+										'h',
+										$elm$json$Json$Encode$string(resultHash))
+									]));
+							return A2(
+								$author$project$Main$maybeFinalizeBattle,
+								updated,
+								A2($author$project$Main$sendBattlePacket, updated.battlePeerId, packet));
+						} else {
+							var _v24 = _v20.a;
+							var _v25 = _v24.a;
+							var _v26 = _v24.b;
+							return _Utils_Tuple2(
+								_Utils_update(
+									model,
+									{battleError: 'The local battle result was incomplete.', battlePhase: $author$project$Main$BattleAborted}),
+								$elm$core$Platform$Cmd$none);
+						}
+					}
+				} else {
+					return _Utils_Tuple2(
+						_Utils_update(
+							model,
+							{battleError: 'The local battle result could not be decoded.', battlePhase: $author$project$Main$BattleAborted}),
+						$elm$core$Platform$Cmd$none);
+				}
+			default:
+				var value = msg.a;
+				var _v27 = A2($elm$json$Json$Decode$decodeValue, $author$project$Main$battleWriteResultDecoder, value);
+				if (_v27.$ === 'Ok') {
+					if (!_v27.a.a) {
+						var _v28 = _v27.a;
+						var status = _v28.b;
+						return _Utils_Tuple2(
+							_Utils_update(
+								model,
+								{
+									log: A2($elm$core$List$cons, status, model.log),
+									battleError: status,
+									battlePhase: $author$project$Main$battleLocked(model) ? $author$project$Main$BattleAborted : model.battlePhase
+								}),
+							$elm$core$Platform$Cmd$none);
+					} else {
+						var _v29 = _v27.a;
+						return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+					}
+				} else {
+					return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
+				}
 		}
 	});
 var $elm$core$Basics$never = function (_v0) {
@@ -8911,11 +11706,6 @@ var $elm$time$Time$onSelfMsg = F3(
 				A2($elm$core$Task$andThen, tellTaggers, $elm$time$Time$now));
 		}
 	});
-var $elm$core$Basics$composeL = F3(
-	function (g, f, x) {
-		return g(
-			f(x));
-	});
 var $elm$time$Time$subMap = F2(
 	function (f, _v0) {
 		var interval = _v0.a;
@@ -8952,6 +11742,14 @@ var $author$project$Main$TradeUpdated = function (a) {
 };
 var $author$project$Main$dataReceived = _Platform_incomingPort('dataReceived', $elm$json$Json$Decode$value);
 var $author$project$Main$tradeUpdated = _Platform_incomingPort('tradeUpdated', $elm$json$Json$Decode$value);
+var $author$project$Main$BattlePrepared = function (a) {
+	return {$: 'BattlePrepared', a: a};
+};
+var $author$project$Main$BattleResolved = function (a) {
+	return {$: 'BattleResolved', a: a};
+};
+var $author$project$Main$battlePrepared = _Platform_incomingPort('battlePrepared', $elm$json$Json$Decode$value);
+var $author$project$Main$battleResolved = _Platform_incomingPort('battleResolved', $elm$json$Json$Decode$value);
 var $author$project$Main$ConnectionUpdated = function (a) {
 	return {$: 'ConnectionUpdated', a: a};
 };
@@ -8959,7 +11757,15 @@ var $author$project$Main$connectionUpdated = _Platform_incomingPort('connectionU
 var $author$project$Main$AdvertisingUpdated = function (a) {
 	return {$: 'AdvertisingUpdated', a: a};
 };
+var $author$project$Main$BattleWriteUpdated = function (a) {
+	return {$: 'BattleWriteUpdated', a: a};
+};
 var $author$project$Main$advertisingUpdated = _Platform_incomingPort('advertisingUpdated', $elm$json$Json$Decode$value);
+var $author$project$Main$battleWriteUpdated = _Platform_incomingPort('battleWriteUpdated', $elm$json$Json$Decode$value);
+var $author$project$Main$BattleRevealChecked = function (a) {
+	return {$: 'BattleRevealChecked', a: a};
+};
+var $author$project$Main$battleRevealChecked = _Platform_incomingPort('battleRevealChecked', $elm$json$Json$Decode$value);
 var $author$project$Main$subscriptions = function (_v0) {
 	return $elm$core$Platform$Sub$batch(
 		_List_fromArray(
@@ -8971,7 +11777,11 @@ var $author$project$Main$subscriptions = function (_v0) {
 				$author$project$Main$tradeUpdated($author$project$Main$TradeUpdated),
 				$author$project$Main$dataReceived($author$project$Main$DataReceived),
 				$author$project$Main$scanUpdated($author$project$Main$ScanUpdated),
-				$author$project$Main$stateLoaded($author$project$Main$StateLoaded)
+				$author$project$Main$stateLoaded($author$project$Main$StateLoaded),
+				$author$project$Main$battlePrepared($author$project$Main$BattlePrepared),
+				$author$project$Main$battleRevealChecked($author$project$Main$BattleRevealChecked),
+				$author$project$Main$battleResolved($author$project$Main$BattleResolved),
+				$author$project$Main$battleWriteUpdated($author$project$Main$BattleWriteUpdated)
 			]));
 };
 var $author$project$Main$main = $elm$browser$Browser$element(

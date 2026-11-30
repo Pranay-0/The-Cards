@@ -1,5 +1,6 @@
 import { BleClient } from '@capacitor-community/bluetooth-le';
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { canonicalResult, resolveBattle as runBattle, RULE_VERSION, sha256 } from './battle.js';
 
 const TCG_SERVICE_UUID = '0000fee1-0000-1000-8000-00805f9b34fb';
 const TCG_CHAR_UUID = '0000fee2-0000-1000-8000-00805f9b34fb';
@@ -12,7 +13,11 @@ function wireUpPorts(app) {
   let scanTimeout = null;
   let connectedDeviceId = null;
   let connectedDeviceName = '';
+  let peripheralDeviceId = null;
+  let peripheralDeviceName = '';
   const deviceNames = new Map();
+  let battleWriteSequence = 0;
+  let payloadSendQueue = Promise.resolve();
 
   const sendScanStatus = (status) => {
     app.ports.scanUpdated.send({ status });
@@ -42,6 +47,61 @@ function wireUpPorts(app) {
     }
   };
 
+  const parseIncomingPacket = (value, source) => {
+    try {
+      const bytes = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+      app.ports.dataReceived.send(JSON.parse(new TextDecoder().decode(bytes)));
+    } catch (error) {
+      console.error(`Received invalid Bluetooth data from ${source}:`, error);
+      app.ports.dataReceived.send({ invalidPayload: true });
+    }
+  };
+
+  const notifyCombinedConnection = (deviceId, name, status) => {
+    const connected = connectedDeviceId === deviceId || peripheralDeviceId === deviceId;
+    app.ports.connectionUpdated.send({
+      deviceId,
+      name: name || connectedDeviceName || peripheralDeviceName || 'Nearby player',
+      connected,
+      status: connected ? status : 'Disconnected',
+    });
+  };
+
+  const sendPayloadToPeer = async (deviceId, payload) => {
+    if (!deviceId) {
+      throw new Error('No expected Bluetooth player was specified.');
+    }
+
+    const bytes = new TextEncoder().encode(JSON.stringify(payload));
+    if (bytes.byteLength > 512) {
+      throw new Error(`Packet is ${bytes.byteLength} bytes; the Bluetooth limit is 512 bytes.`);
+    }
+
+    if (connectedDeviceId === deviceId) {
+      const packetBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+      await BleClient.write(
+        deviceId,
+        TCG_SERVICE_UUID,
+        TCG_CHAR_UUID,
+        new DataView(packetBuffer),
+      );
+      return;
+    }
+
+    if (Capacitor.getPlatform() === 'android' && peripheralDeviceId === deviceId) {
+      await Peripheral.notifyPeer({ value: new TextDecoder().decode(bytes) });
+      return;
+    }
+
+    throw new Error('The expected player is no longer connected.');
+  };
+
+  const queuePayloadToPeer = (deviceId, payload) => {
+    const delivery = payloadSendQueue.then(() => sendPayloadToPeer(deviceId, payload));
+    payloadSendQueue = delivery.catch(() => {});
+    return delivery;
+  };
+
   if (Capacitor.getPlatform() === 'android') {
     Peripheral.addListener('cardReceived', ({ value }) => {
       try {
@@ -53,11 +113,25 @@ function wireUpPorts(app) {
     }).catch((error) => {
       console.error('Could not listen for Bluetooth card transfers:', error);
     });
+
+    Peripheral.addListener('peerConnectionUpdated', ({ deviceId, name, connected, status }) => {
+      if (connected) {
+        peripheralDeviceId = deviceId;
+        peripheralDeviceName = name || 'Nearby player';
+        deviceNames.set(deviceId, peripheralDeviceName);
+      } else if (peripheralDeviceId === deviceId) {
+        peripheralDeviceId = null;
+        peripheralDeviceName = '';
+      }
+      notifyCombinedConnection(deviceId, name, status);
+    }).catch((error) => {
+      console.error('Could not listen for Bluetooth peer connection changes:', error);
+    });
   }
 
   app.ports.startAdvertising.subscribe(async () => {
     if (Capacitor.getPlatform() !== 'android') {
-      app.ports.advertisingUpdated.send({ status: 'Bluetooth trading requires the Android app.' });
+      app.ports.advertisingUpdated.send({ status: 'Connect to an Android host to trade or battle over Bluetooth.' });
       return;
     }
 
@@ -146,18 +220,21 @@ function wireUpPorts(app) {
       await BleClient.connect(deviceId, () => {
         if (connectedDeviceId === deviceId) {
           connectedDeviceId = null;
-          app.ports.connectionUpdated.send({
-            deviceId,
-            name: connectedDeviceName || 'Nearby player',
-            connected: false,
-            status: 'Disconnected',
-          });
+          notifyCombinedConnection(deviceId, connectedDeviceName, 'Connected via Bluetooth host');
         }
       });
 
       connectedDeviceId = deviceId;
       connectedDeviceName = deviceNames.get(deviceId) || 'Nearby player';
       await BleClient.discoverServices(deviceId);
+
+      try {
+        await BleClient.startNotifications(deviceId, TCG_SERVICE_UUID, TCG_CHAR_UUID, (value) => {
+          parseIncomingPacket(value, connectedDeviceName || 'nearby player');
+        });
+      } catch (error) {
+        throw new Error(`Could not enable battle and trade replies: ${error instanceof Error ? error.message : String(error)}`);
+      }
 
       try {
         const mtu = await BleClient.getMtu(deviceId);
@@ -176,6 +253,9 @@ function wireUpPorts(app) {
       console.error('Bluetooth connection failed:', error);
       if (connectedDeviceId === deviceId) {
         connectedDeviceId = null;
+        await BleClient.disconnect(deviceId).catch((disconnectError) => {
+          console.warn('Could not close the failed Bluetooth connection:', disconnectError);
+        });
       }
       app.ports.connectionUpdated.send({
         deviceId,
@@ -186,12 +266,10 @@ function wireUpPorts(app) {
     }
   });
 
-  app.ports.sendTradeData.subscribe(async (card) => {
-    const cardId = card.i;
-    const cardName = card.n;
-    if (!connectedDeviceId) {
+  app.ports.sendTradeData.subscribe(async ({ peerId, id, packet }) => {
+    if (!peerId) {
       app.ports.tradeUpdated.send({
-        id: cardId,
+        id,
         success: false,
         status: 'Trade failed: no player is connected. Your card is safe.',
       });
@@ -199,25 +277,98 @@ function wireUpPorts(app) {
     }
 
     try {
-      const bytes = new TextEncoder().encode(JSON.stringify(card));
-      const packet = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-      await BleClient.write(
-        connectedDeviceId,
-        TCG_SERVICE_UUID,
-        TCG_CHAR_UUID,
-        new DataView(packet),
-      );
+      await queuePayloadToPeer(peerId, packet);
       app.ports.tradeUpdated.send({
-        id: cardId,
+        id,
         success: true,
-        status: `Traded ${cardName} successfully.`,
+        status: `Trade message for ${packet.c.name} sent.`,
       });
     } catch (error) {
       console.error('Card transfer failed:', error);
       app.ports.tradeUpdated.send({
-        id: cardId,
+        id,
         success: false,
         status: `Trade failed: ${error instanceof Error ? error.message : String(error)}. Your card is safe.`,
+      });
+    }
+  });
+
+  app.ports.sendBattleData.subscribe(({ peerId, packet }) => {
+    const requestId = ++battleWriteSequence;
+    queuePayloadToPeer(peerId, packet).then(
+      () => app.ports.battleWriteUpdated.send({ requestId, success: true, status: 'Bluetooth message sent.' }),
+      (error) => {
+        console.error('Battle Bluetooth write failed:', error);
+        app.ports.battleWriteUpdated.send({
+          requestId,
+          success: false,
+          status: `Bluetooth message could not be sent: ${error instanceof Error ? error.message : String(error)}`,
+        });
+      },
+    );
+  });
+
+  app.ports.prepareBattle.subscribe(async ({ order, version }) => {
+    try {
+      if (!globalThis.crypto?.getRandomValues || !globalThis.crypto?.subtle) {
+        throw new Error('Secure randomness or SHA-256 is unavailable on this device.');
+      }
+      const entropy = globalThis.crypto.getRandomValues(new Uint8Array(20));
+      const seed = Array.from(entropy.slice(0, 4), (byte) => byte.toString(16).padStart(2, '0')).join('');
+      const nonce = Array.from(entropy.slice(4), (byte) => byte.toString(16).padStart(2, '0')).join('');
+      const commit = await sha256(JSON.stringify({ v: version, s: seed, n: nonce, o: order }));
+      app.ports.battlePrepared.send({ seed, nonce, commit });
+    } catch (error) {
+      console.error('Could not prepare battle commitment:', error);
+      app.ports.battlePrepared.send({
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+  app.ports.verifyBattleReveal.subscribe(async ({ version, seed, nonce, order, commit, deckIds }) => {
+    try {
+      if (version !== RULE_VERSION) {
+        throw new Error('The opponent uses a different battle rule version.');
+      }
+      if (
+        !/^[0-9a-f]{8}$/i.test(seed)
+        || !/^[0-9a-f]{32}$/i.test(nonce)
+        || !Array.isArray(order)
+        || order.length !== 6
+        || new Set(order).size !== 6
+        || !Array.isArray(deckIds)
+        || order.some((cardId) => !deckIds.includes(cardId))
+      ) {
+        throw new Error('The opponent revealed an invalid card order.');
+      }
+      const expected = await sha256(JSON.stringify({ v: version, s: seed, n: nonce, o: order }));
+      app.ports.battleRevealChecked.send({
+        valid: expected === commit,
+        seed,
+        nonce,
+        order,
+        error: expected === commit ? '' : 'The opponent’s reveal does not match their commitment.',
+      });
+    } catch (error) {
+      console.error('Could not verify battle reveal:', error);
+      app.ports.battleRevealChecked.send({
+        valid: false,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+  app.ports.resolveBattle.subscribe(async ({ seedA, seedB, deckA, deckB }) => {
+    try {
+      const combinedSeed = (Number.parseInt(seedA, 16) ^ Number.parseInt(seedB, 16)) >>> 0;
+      const result = runBattle(combinedSeed, deckA, deckB);
+      const hash = await sha256(canonicalResult(result));
+      app.ports.battleResolved.send({ ...result, hash });
+    } catch (error) {
+      console.error('Could not resolve battle:', error);
+      app.ports.battleResolved.send({
+        error: error instanceof Error ? error.message : String(error),
       });
     }
   });

@@ -223,6 +223,340 @@ button {
   font-size: 42px;
 }
 
+.battle-heading {
+  margin-bottom: 20px;
+}
+
+.battle-heading h2 {
+  margin-bottom: 7px;
+  font-size: 30px;
+}
+
+.battle-heading .muted {
+  max-width: 700px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.battle-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(270px, .75fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.deck-builder,
+.battle-status-panel {
+  padding: 20px;
+}
+
+.deck-builder > .muted {
+  margin: 12px 0 16px;
+  font-size: 12px;
+}
+
+.deck-builder .panel-heading h3,
+.battle-status-panel h3,
+.battle-result h3 {
+  margin: 0;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.deck-count {
+  padding: 7px 9px;
+  border: 1px solid rgba(215, 183, 107, .3);
+  border-radius: 99px;
+  color: #d3c7ac;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.deck-count.valid {
+  color: #9bd1a9;
+  border-color: rgba(120, 186, 140, .4);
+}
+
+.battle-card-picker {
+  display: grid;
+  gap: 7px;
+  max-height: 490px;
+  overflow: auto;
+  padding: 2px 3px 4px 2px;
+}
+
+.battle-choice {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 7px;
+  border: 1px solid rgba(255, 255, 255, .075);
+  border-radius: 9px;
+  background: rgba(0, 0, 0, .13);
+}
+
+.battle-choice.selected {
+  border-color: rgba(215, 183, 107, .48);
+  background: rgba(215, 183, 107, .07);
+}
+
+.battle-choice-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  padding: 3px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.battle-choice-main:disabled {
+  cursor: default;
+  opacity: .7;
+}
+
+.battle-choice-main:focus-visible,
+.order-button:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.battle-choice-mark,
+.battle-slot-number {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(215, 183, 107, .3);
+  border-radius: 50%;
+  color: var(--gold-bright);
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 16px;
+}
+
+.battle-slot-number {
+  background: rgba(215, 183, 107, .12);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.battle-choice-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.battle-choice-copy h4 {
+  overflow: hidden;
+  margin: 0;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.battle-choice-copy .rarity-label {
+  font-size: 9px;
+}
+
+.battle-choice-stats {
+  overflow: hidden;
+  color: #9f9787;
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.battle-order-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+.order-button {
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(215, 183, 107, .2);
+  border-radius: 6px;
+  background: rgba(215, 183, 107, .06);
+  color: var(--gold-bright);
+  cursor: pointer;
+  font-size: 15px;
+}
+
+.order-button:disabled {
+  cursor: default;
+  opacity: .35;
+}
+
+.deck-errors,
+.opponent-deck ul {
+  display: grid;
+  gap: 6px;
+  margin: 13px 0;
+  padding-left: 18px;
+  color: #e2b38f;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.deck-valid-message {
+  margin: 14px 0;
+  color: #9bd1a9;
+  font-size: 11px;
+}
+
+.battle-start-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.battle-status-panel {
+  position: sticky;
+  top: 96px;
+}
+
+.battle-status-panel h3 {
+  margin-bottom: 9px;
+}
+
+.battle-status-copy {
+  margin: 0;
+  font-size: 12px;
+}
+
+.battle-error {
+  margin: 13px 0 0;
+  padding: 10px;
+  border: 1px solid rgba(194, 110, 82, .35);
+  border-radius: 7px;
+  background: rgba(150, 60, 42, .12);
+  color: #efb69e;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.opponent-deck {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.opponent-deck ul {
+  color: #bdb39f;
+}
+
+.outbox-notice {
+  margin-top: 17px;
+  padding: 12px;
+  border: 1px solid rgba(215, 183, 107, .32);
+  border-radius: 8px;
+  background: rgba(215, 183, 107, .06);
+  color: var(--gold-bright);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.outbox-notice p {
+  margin: 0;
+}
+
+.outbox-notice .muted {
+  margin-top: 6px;
+}
+
+.deck-empty {
+  min-height: 160px;
+}
+
+.battle-result {
+  margin-top: 17px;
+}
+
+.battle-score {
+  color: var(--gold-bright);
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 18px;
+  white-space: nowrap;
+}
+
+.battle-result > .muted {
+  margin: 11px 0 14px;
+}
+
+.duel-results {
+  display: grid;
+  gap: 7px;
+}
+
+.duel-result {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid rgba(255, 255, 255, .06);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, .025);
+}
+
+.duel-slot {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(215, 183, 107, .1);
+  color: var(--gold-bright);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.duel-result-copy {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 2px;
+  font-size: 10px;
+}
+
+.duel-result-copy strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.duel-result-copy span,
+.duel-hp {
+  color: var(--muted);
+}
+
+.duel-hp {
+  flex: 0 0 auto;
+  font-size: 9px;
+}
+
+.duel-win .duel-result-copy span {
+  color: #9bd1a9;
+}
+
+.duel-loss .duel-result-copy span {
+  color: #e2a38e;
+}
+
 .welcome-panel {
   position: relative;
   display: flex;
@@ -953,6 +1287,14 @@ button {
     margin-top: 12px;
   }
 
+  .battle-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .battle-status-panel {
+    position: static;
+  }
+
   .panel {
     padding: 19px;
   }
@@ -1072,5 +1414,28 @@ button {
 
   .card-modal {
     padding: 15px;
+  }
+
+  .deck-builder,
+  .battle-status-panel {
+    padding: 15px;
+  }
+
+  .battle-choice {
+    gap: 5px;
+    padding: 5px;
+  }
+
+  .battle-choice-stats {
+    font-size: 8px;
+  }
+
+  .order-button {
+    width: 26px;
+    height: 26px;
+  }
+
+  .duel-hp {
+    font-size: 8px;
   }
 }
