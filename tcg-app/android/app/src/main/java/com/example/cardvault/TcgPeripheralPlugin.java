@@ -46,6 +46,7 @@ public class TcgPeripheralPlugin extends Plugin {
     private static final UUID CARD_CHARACTERISTIC_UUID = UUID.fromString("0000fee2-0000-1000-8000-00805f9b34fb");
     private static final UUID CLIENT_CONFIGURATION_UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
     private static final int MAX_CARD_PAYLOAD_BYTES = 512;
+    private static final int MAX_ADVERTISING_NAME_BYTES = 12;
 
     private BluetoothLeAdvertiser advertiser;
     private BluetoothGattServer gattServer;
@@ -54,9 +55,40 @@ public class TcgPeripheralPlugin extends Plugin {
     private BluetoothDevice notificationPeer;
     private AdvertiseCallback advertiseCallback;
     private PluginCall pendingStartCall;
+    private String advertisingName = "Card Player";
 
     @PluginMethod
     public void startAdvertising(PluginCall call) {
+        String requestedName = call.getString("name");
+        requestedName = requestedName == null ? "" : requestedName.trim();
+        int nameLength = requestedName.getBytes(StandardCharsets.UTF_8).length;
+        if (requestedName.isEmpty() || nameLength > MAX_ADVERTISING_NAME_BYTES) {
+            call.reject("Advertising name must be 1–12 UTF-8 bytes.");
+            return;
+        }
+
+        if (advertiseCallback != null) {
+            if (requestedName.equals(advertisingName)) {
+                JSObject result = new JSObject();
+                result.put("status", "Advertising");
+                call.resolve(result);
+                return;
+            }
+
+            advertiser.stopAdvertising(advertiseCallback);
+            advertiseCallback = null;
+            pendingStartCall = call;
+            advertisingName = requestedName;
+            startLeAdvertising();
+            return;
+        }
+
+        if (pendingStartCall != null) {
+            call.reject("Bluetooth advertising is already starting.");
+            return;
+        }
+
+        advertisingName = requestedName;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             requestPermissionForAlias("bleAdvertise", call, "startAdvertisingAfterPermission");
         } else {
@@ -239,7 +271,12 @@ public class TcgPeripheralPlugin extends Plugin {
                 event.put("deviceId", device.getAddress());
                 event.put("name", device.getName() == null ? "Nearby player" : device.getName());
                 event.put("connected", false);
-                event.put("status", "Disconnected");
+                event.put(
+                    "status",
+                    status == BluetoothGatt.GATT_SUCCESS
+                        ? "Disconnected"
+                        : "Bluetooth disconnected unexpectedly (GATT status " + status + ")."
+                );
                 notifyListeners("peerConnectionUpdated", event);
             }
         }
@@ -291,6 +328,12 @@ public class TcgPeripheralPlugin extends Plugin {
             .addServiceUuid(new ParcelUuid(SERVICE_UUID))
             .setIncludeDeviceName(false)
             .build();
+        AdvertiseData scanResponse = new AdvertiseData.Builder()
+            .addServiceData(
+                new ParcelUuid(SERVICE_UUID),
+                advertisingName.getBytes(StandardCharsets.UTF_8)
+            )
+            .build();
 
         advertiseCallback = new AdvertiseCallback() {
             @Override
@@ -310,7 +353,7 @@ public class TcgPeripheralPlugin extends Plugin {
             }
         };
 
-        advertiser.startAdvertising(settings, data, advertiseCallback);
+        advertiser.startAdvertising(settings, data, scanResponse, advertiseCallback);
     }
 
     private void failStart(String message) {

@@ -33,11 +33,10 @@ function wireUpPorts(app) {
 
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      app.ports.stateLoaded.send(JSON.parse(raw));
-    }
+    app.ports.stateLoaded.send(raw ? JSON.parse(raw) : {});
   } catch (error) {
     console.error('Could not load collection state:', error);
+    app.ports.stateLoaded.send({});
   }
 
   const initializeBle = async () => {
@@ -57,13 +56,31 @@ function wireUpPorts(app) {
     }
   };
 
+  const advertisedPlayerName = (result) => {
+    const serviceData = Object.entries(result.serviceData ?? {}).find(
+      ([uuid]) => uuid.toLowerCase() === TCG_SERVICE_UUID,
+    )?.[1];
+    if (serviceData) {
+      const name = new TextDecoder().decode(serviceData).trim();
+      if (name) {
+        return name;
+      }
+    }
+
+    return result.localName || result.device.name || 'Nearby player';
+  };
+
   const notifyCombinedConnection = (deviceId, name, status) => {
     const connected = connectedDeviceId === deviceId || peripheralDeviceId === deviceId;
+    const disconnectedStatus =
+      status && status !== 'Disconnected' && status !== 'Connected via Bluetooth host'
+        ? status
+        : 'Disconnected';
     app.ports.connectionUpdated.send({
       deviceId,
       name: name || connectedDeviceName || peripheralDeviceName || 'Nearby player',
       connected,
-      status: connected ? status : 'Disconnected',
+      status: connected ? status : disconnectedStatus,
     });
   };
 
@@ -115,28 +132,38 @@ function wireUpPorts(app) {
     });
 
     Peripheral.addListener('peerConnectionUpdated', ({ deviceId, name, connected, status }) => {
+      const peerName = deviceNames.get(deviceId) || name || 'Nearby player';
       if (connected) {
         peripheralDeviceId = deviceId;
-        peripheralDeviceName = name || 'Nearby player';
+        peripheralDeviceName = peerName;
         deviceNames.set(deviceId, peripheralDeviceName);
       } else if (peripheralDeviceId === deviceId) {
         peripheralDeviceId = null;
         peripheralDeviceName = '';
       }
-      notifyCombinedConnection(deviceId, name, status);
+      notifyCombinedConnection(deviceId, peerName, status);
     }).catch((error) => {
       console.error('Could not listen for Bluetooth peer connection changes:', error);
     });
   }
 
-  app.ports.startAdvertising.subscribe(async () => {
+  app.ports.startAdvertising.subscribe(async (name) => {
+    const advertisingName = typeof name === 'string' ? name.trim() : '';
+    const nameByteLength = new TextEncoder().encode(advertisingName).byteLength;
+    if (!advertisingName || nameByteLength > 12) {
+      app.ports.advertisingUpdated.send({
+        status: 'Name must be 1–12 bytes.',
+      });
+      return;
+    }
+
     if (Capacitor.getPlatform() !== 'android') {
-      app.ports.advertisingUpdated.send({ status: 'Connect to an Android host to trade or battle over Bluetooth.' });
+      app.ports.advertisingUpdated.send({ status: 'Android required' });
       return;
     }
 
     try {
-      const result = await Peripheral.startAdvertising();
+      const result = await Peripheral.startAdvertising({ name: advertisingName });
       app.ports.advertisingUpdated.send({ status: result.status || 'Advertising' });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -163,11 +190,12 @@ function wireUpPorts(app) {
       });
 
       await BleClient.requestLEScan({ services: [TCG_SERVICE_UUID] }, (result) => {
+        const name = advertisedPlayerName(result);
         app.ports.deviceFound.send({
           id: result.device.deviceId,
-          name: result.device.name || 'Nearby player',
+          name,
         });
-        deviceNames.set(result.device.deviceId, result.device.name || 'Nearby player');
+        deviceNames.set(result.device.deviceId, name);
       });
 
       if (scanTimeout) {
@@ -278,10 +306,22 @@ function wireUpPorts(app) {
 
     try {
       await queuePayloadToPeer(peerId, packet);
+      const message =
+        packet.t === 'trade'
+          ? `Trade message for ${packet.c.name} sent.`
+          : packet.t === 'tradeOffer'
+            ? 'Card exchange offer sent.'
+            : packet.t === 'tradeCounter'
+              ? 'Return card offer sent.'
+              : packet.t === 'tradeCommit'
+                ? 'Exchange confirmation sent.'
+                : packet.t === 'tradeCancel'
+                  ? 'Exchange cancellation sent.'
+                  : 'Trade message sent.';
       app.ports.tradeUpdated.send({
         id,
         success: true,
-        status: `Trade message for ${packet.c.name} sent.`,
+        status: message,
       });
     } catch (error) {
       console.error('Card transfer failed:', error);
@@ -364,6 +404,7 @@ function wireUpPorts(app) {
       const combinedSeed = (Number.parseInt(seedA, 16) ^ Number.parseInt(seedB, 16)) >>> 0;
       const result = runBattle(combinedSeed, deckA, deckB);
       const hash = await sha256(canonicalResult(result));
+      await new Promise((resolve) => setTimeout(resolve, 1100));
       app.ports.battleResolved.send({ ...result, hash });
     } catch (error) {
       console.error('Could not resolve battle:', error);

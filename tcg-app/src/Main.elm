@@ -1,8 +1,8 @@
 port module Main exposing (main)
 
 import Browser
-import Html exposing (Html, article, button, div, footer, h1, h2, h3, h4, header, img, label, li, main_, nav, option, p, section, select, span, strong, text, ul)
-import Html.Attributes exposing (alt, class, disabled, selected, src, title, value)
+import Html exposing (Html, article, button, div, h1, h2, h3, h4, header, img, label, li, main_, nav, option, p, section, select, span, strong, text, ul)
+import Html.Attributes exposing (alt, attribute, class, disabled, selected, src, title, value)
 import Html.Events exposing (onClick, onInput)
 import Json.Decode as Decode
 import Json.Encode as Encode
@@ -50,6 +50,7 @@ type Tab
     = CardsTab
     | TradingTab
     | BattleTab
+    | StatsTab
 
 
 type BattlePhase
@@ -112,10 +113,47 @@ type alias BattleResult =
     }
 
 
+type alias PlayerStats =
+    { packsDrawn : Int
+    , battlesPlayed : Int
+    , battlesWon : Int
+    , battlesLost : Int
+    , battlesDrawn : Int
+    , tradesCompleted : Int
+    , cardsTraded : Int
+    }
+
+
 type alias PendingCardTransfer =
     { transactionId : String
     , peerId : String
     , card : Card
+    }
+
+
+type TradePhase
+    = AwaitingOfferResponse
+    | ChoosingReturnCards
+    | AwaitingTradeCommit
+    | ReviewingTrade
+    | AwaitingTradeReceipt
+    | AwaitingTradeCancellation
+
+
+type alias TradeSession =
+    { transactionId : String
+    , peerId : String
+    , localCards : List Card
+    , remoteCards : List Card
+    , phase : TradePhase
+    }
+
+
+type alias TradeCommit =
+    { version : Int
+    , transactionId : String
+    , offeredIds : List String
+    , returnIds : List String
     }
 
 
@@ -138,19 +176,25 @@ type alias Model =
     , catalogError : String
     , collection : List Card
     , tokens : Int
+    , stats : PlayerStats
     , lastDrawTime : Int
     , currentTime : Int
     , nextCardId : Int
     , drawPending : Bool
     , lastDrawn : List Card
+    , recentDrawExpanded : Bool
     , discoveredDevices : List Device
     , connectedDevice : Maybe Device
     , connectionStatus : String
     , advertisingStatus : String
+    , playerName : String
     , scanning : Bool
+    , tradeSelection : List String
+    , tradeSession : Maybe TradeSession
     , pendingTradeId : Maybe String
     , log : List String
     , activeTab : Tab
+    , battleGuideOpen : Bool
     , rarityFilter : Maybe Rarity
     , sortOrder : String
     , selectedCardId : Maybe String
@@ -170,6 +214,7 @@ type alias Model =
     , battleRemoteOrder : List String
     , battleResolveStarted : Bool
     , battleResult : Maybe BattleResult
+    , battleLocalDeck : List BattleCard
     , battleLocalResultHash : Maybe String
     , battleRemoteResultHash : Maybe String
     , battleFinalized : Bool
@@ -192,6 +237,41 @@ cardsPerDraw =
     5
 
 
+defaultPlayerName : String
+defaultPlayerName =
+    "Card Player"
+
+
+maxAdvertisingNameBytes : Int
+maxAdvertisingNameBytes =
+    12
+
+
+emptyPlayerStats : PlayerStats
+emptyPlayerStats =
+    { packsDrawn = 0
+    , battlesPlayed = 0
+    , battlesWon = 0
+    , battlesLost = 0
+    , battlesDrawn = 0
+    , tradesCompleted = 0
+    , cardsTraded = 0
+    }
+
+
+recordPackDraw : PlayerStats -> PlayerStats
+recordPackDraw stats =
+    { stats | packsDrawn = stats.packsDrawn + 1 }
+
+
+recordTrade : Int -> PlayerStats -> PlayerStats
+recordTrade cardsExchanged stats =
+    { stats
+        | tradesCompleted = stats.tradesCompleted + 1
+        , cardsTraded = stats.cardsTraded + cardsExchanged
+    }
+
+
 tokensForDraw : Int
 tokensForDraw =
     10
@@ -204,17 +284,18 @@ battleRuleVersion =
 
 init : Encode.Value -> ( Model, Cmd Msg )
 init flags =
-    ( decodeSavedState flags
-    , Cmd.batch
-        [ Task.perform ClockInitialized Time.now
-        , startAdvertising ()
-        ]
+    let
+        model =
+            decodeSavedState flags
+    in
+    ( model
+    , Task.perform ClockInitialized Time.now
     )
 
 
 cardPool : List CardTemplate
 cardPool =
-    [ CardTemplate "Ember Whelp" Common (Stats 70 50 40 50 50 70) Nothing
+    [ CardTemplate "Shuzz the Poet" Common (Stats 70 50 40 50 50 70) (Just "cards/shuzz_the_poet_sketch.jpeg")
     , CardTemplate "River Sprite" Common (Stats 65 45 55 50 55 60) Nothing
     , CardTemplate "Stone Guard" Uncommon (Stats 80 50 75 45 75 55) Nothing
     , CardTemplate "Wind Dancer" Uncommon (Stats 60 65 45 65 55 90) Nothing
@@ -231,16 +312,16 @@ rarityWeight : Rarity -> Int
 rarityWeight rarity =
     case rarity of
         Common ->
-            50
+            750
 
         Uncommon ->
-            27
+            180
 
         Rare ->
-            15
+            50
 
         Epic ->
-            6
+            18
 
         Legendary ->
             2
@@ -266,6 +347,111 @@ cardGenerator catalog =
                 (List.map (\template -> ( templateWeight template, template )) rest)
 
 
+selectedTradeCards : Model -> List Card
+selectedTradeCards model =
+    cardsFromIds model.tradeSelection model.collection
+
+
+cardsFromIds : List String -> List Card -> List Card
+cardsFromIds cardIds collection =
+    List.filterMap
+        (\cardId ->
+            collection
+                |> List.filter (\card -> card.id == cardId)
+                |> List.head
+        )
+        cardIds
+
+
+allDistinct : List comparable -> Bool
+allDistinct values =
+    case values of
+        [] ->
+            True
+
+        first :: rest ->
+            not (List.member first rest) && allDistinct rest
+
+
+tradeCardsValid : List Card -> Bool
+tradeCardsValid cards =
+    not (List.isEmpty cards)
+        && allDistinct (List.map .id cards)
+        && List.all (\card -> List.isEmpty (validateBattleCard (battleCardFrom card))) cards
+
+
+tradeCardsAvailable : Model -> List Card -> Bool
+tradeCardsAvailable model cards =
+    List.all
+        (\card ->
+            List.any (\owned -> owned.id == card.id && owned == card) model.collection
+                && not (battleLocked model && List.member card.id model.battleSelection)
+                && not (List.any (\entry -> entry.card.id == card.id) model.tradeOutbox)
+        )
+        cards
+
+
+cardNames : List Card -> String
+cardNames cards =
+    cards
+        |> List.map .name
+        |> String.join ", "
+
+
+utf8ByteLength : String -> Int
+utf8ByteLength value =
+    value
+        |> String.toList
+        |> List.map
+            (\character ->
+                let
+                    code =
+                        Char.toCode character
+                in
+                if code <= 127 then
+                    1
+
+                else if code <= 2047 then
+                    2
+
+                else if code <= 65535 then
+                    3
+
+                else
+                    4
+            )
+        |> List.sum
+
+
+tradePacketForCards : String -> String -> List Card -> Encode.Value
+tradePacketForCards packetType transactionId cards =
+    Encode.object
+        [ ( "t", Encode.string packetType )
+        , ( "v", Encode.int battleRuleVersion )
+        , ( "x", Encode.string transactionId )
+        , ( "c", Encode.list encodeTradeCard cards )
+        ]
+
+
+tradePacketFits : Encode.Value -> Bool
+tradePacketFits packet =
+    let
+        byteLength =
+            packet
+                |> Encode.encode 0
+                |> utf8ByteLength
+    in
+    byteLength <= 512
+
+
+tradeTransactionId : Model -> String
+tradeTransactionId model =
+    "exchange-"
+        ++ String.fromInt model.currentTime
+        ++ "-"
+        ++ String.fromInt (List.length model.log)
+
+
 tokensForRarity : Rarity -> Int
 tokensForRarity rarity =
     case rarity of
@@ -288,6 +474,7 @@ tokensForRarity rarity =
 type Msg
     = RequestDraw
     | GotCards (List CardTemplate)
+    | ToggleRecentDraw
     | DiscardCard String
     | Tick Time.Posix
     | ClockInitialized Time.Posix
@@ -297,12 +484,20 @@ type Msg
     | ConnectToDevice String
     | ConnectionUpdated Decode.Value
     | StartAdvertising
+    | SetAdvertisingName String
+    | ApplyAdvertisingName
     | AdvertisingUpdated Decode.Value
     | OfferCard String
+    | ToggleTradeCard String
+    | StartTrade
+    | SendTradeCounter
+    | ConfirmTrade
+    | CancelTrade
     | TradeUpdated Decode.Value
     | DataReceived Decode.Value
     | StateLoaded Decode.Value
     | ChangeTab Tab
+    | ToggleBattleGuide
     | SetRarityFilter String
     | SetSortOrder String
     | SelectCard String
@@ -364,7 +559,9 @@ update msg model =
                 newModel =
                     { model
                         | collection = cards ++ model.collection
+                        , stats = recordPackDraw model.stats
                         , lastDrawn = cards
+                        , recentDrawExpanded = True
                         , lastDrawTime = model.currentTime
                         , nextCardId = model.nextCardId + List.length cards
                         , drawPending = False
@@ -378,8 +575,15 @@ update msg model =
             in
             ( newModel, saveState (encodeState newModel) )
 
+        ToggleRecentDraw ->
+            ( { model | recentDrawExpanded = not model.recentDrawExpanded }, Cmd.none )
+
         DiscardCard cardId ->
-            if battleLocked model && List.member cardId model.battleSelection then
+            if (battleLocked model && List.member cardId model.battleSelection)
+                || (model.tradeSession
+                        |> Maybe.map (\session -> List.any (\card -> card.id == cardId) session.localCards)
+                        |> Maybe.withDefault False
+                   ) then
                 ( model, Cmd.none )
 
             else
@@ -503,11 +707,44 @@ update msg model =
                             else
                                 Cmd.none
 
+                        retryTradeSession =
+                            case ( connection.connected, model.tradeSession ) of
+                                ( True, Just session ) ->
+                                    if session.peerId /= connection.deviceId then
+                                        Cmd.none
+
+                                    else
+                                        case session.phase of
+                                            AwaitingOfferResponse ->
+                                                sendTradePacket session.peerId session.transactionId (tradeOfferPacket session)
+
+                                            AwaitingTradeCommit ->
+                                                sendTradePacket session.peerId session.transactionId (tradeCounterPacket session)
+
+                                            AwaitingTradeReceipt ->
+                                                sendTradePacket session.peerId session.transactionId (tradeCommitPacket session)
+
+                                            AwaitingTradeCancellation ->
+                                                sendTradePacket session.peerId session.transactionId (tradeCancelPacket session.transactionId)
+
+                                            _ ->
+                                                Cmd.none
+
+                                _ ->
+                                    Cmd.none
+
                         recoverBattle =
                             if connection.connected && model.battlePeerId == Just connection.deviceId then
                                 battleRecoveryPackets model
                                     |> List.map (sendBattlePacket (Just connection.deviceId))
                                     |> Cmd.batch
+
+                            else
+                                Cmd.none
+
+                        announcePlayerName =
+                            if connection.connected then
+                                sendBattlePacket (Just connection.deviceId) (playerNamePacket model.playerName)
 
                             else
                                 Cmd.none
@@ -529,14 +766,41 @@ update msg model =
                                 Nothing
                         , log = connection.status :: model.log
                       }
-                    , Cmd.batch [ retryPrizeOutbox, retryTradeOutbox, recoverBattle ]
+                    , Cmd.batch [ retryPrizeOutbox, retryTradeOutbox, retryTradeSession, recoverBattle, announcePlayerName ]
                     )
 
                 Err _ ->
                     ( model, Cmd.none )
 
         StartAdvertising ->
-            ( { model | advertisingStatus = "Starting broadcast..." }, startAdvertising () )
+            ( { model | advertisingStatus = "Starting..." }, startAdvertising model.playerName )
+
+        SetAdvertisingName name ->
+            if utf8ByteLength name > maxAdvertisingNameBytes then
+                ( { model | log = "Advertising names must fit within 12 UTF-8 bytes." :: model.log }, Cmd.none )
+
+            else
+                ( { model | playerName = name }, Cmd.none )
+
+        ApplyAdvertisingName ->
+            let
+                name =
+                    String.trim model.playerName
+            in
+            if String.isEmpty name then
+                ( { model | log = "Enter a non-empty advertising name." :: model.log }, Cmd.none )
+
+            else
+                let
+                    updated =
+                        { model | playerName = name, advertisingStatus = "Updating..." }
+                in
+                ( updated
+                , Cmd.batch
+                    [ saveState (encodeState updated)
+                    , startAdvertising name
+                    ]
+                )
 
         AdvertisingUpdated value ->
             case Decode.decodeValue (Decode.field "status" Decode.string) value of
@@ -557,88 +821,236 @@ update msg model =
                     ( model, Cmd.none )
 
         OfferCard cardId ->
-            if battleLocked model && List.member cardId model.battleSelection then
+            update (ToggleTradeCard cardId) model
+
+        ToggleTradeCard cardId ->
+            let
+                canChoose =
+                    model.tradeSession
+                        |> Maybe.map (\session -> session.phase == ChoosingReturnCards)
+                        |> Maybe.withDefault True
+
+                isOwned =
+                    List.any (\card -> card.id == cardId) model.collection
+
+                isLocked =
+                    battleLocked model && List.member cardId model.battleSelection
+
+                isInLegacyOutbox =
+                    List.any (\entry -> entry.card.id == cardId) model.tradeOutbox
+
+                selection =
+                    if List.member cardId model.tradeSelection then
+                        List.filter ((/=) cardId) model.tradeSelection
+
+                    else
+                        model.tradeSelection ++ [ cardId ]
+
+                candidateCards =
+                    cardsFromIds selection model.collection
+
+                candidatePacket =
+                    case model.tradeSession of
+                        Just session ->
+                            tradePacketForCards "tradeCounter" session.transactionId candidateCards
+
+                        Nothing ->
+                            tradePacketForCards "tradeOffer" (tradeTransactionId model) candidateCards
+
+                candidatePacketsFit =
+                    tradePacketFits candidatePacket
+                        && (case model.tradeSession of
+                                Just session ->
+                                    tradePacketFits (tradeCommitPacket { session | localCards = candidateCards })
+
+                                Nothing ->
+                                    True
+                           )
+            in
+            if not canChoose || not isOwned || isLocked || isInLegacyOutbox then
                 ( model, Cmd.none )
 
+            else if not (List.member cardId model.tradeSelection) && not candidatePacketsFit then
+                ( { model | log = "That card would make a Bluetooth trade message exceed the 512-byte limit. Remove cards or shorten their names, IDs, or artwork paths." :: model.log }, Cmd.none )
+
             else
-                case ( model.connectedDevice, model.pendingTradeId, List.filter (\card -> card.id == cardId) model.collection |> List.head ) of
-                    ( Just peer, Nothing, Just card ) ->
+                ( { model | tradeSelection = selection, selectedCardId = Nothing }, Cmd.none )
+
+        StartTrade ->
+            let
+                cards =
+                    selectedTradeCards model
+            in
+            case ( model.connectedDevice, model.tradeSession ) of
+                ( Just peer, Nothing ) ->
+                    if List.length cards /= List.length model.tradeSelection
+                        || not (tradeCardsValid cards)
+                        || not (tradeCardsAvailable model cards) then
+                        ( { model | log = "Choose one or more available cards to offer." :: model.log }, Cmd.none )
+
+                    else
                         let
-                            existingTransfer =
-                                model.tradeOutbox
-                                    |> List.filter (\entry -> entry.card.id == cardId)
-                                    |> List.head
-
-                            transfer =
-                                existingTransfer
-                                    |> Maybe.withDefault
-                                        (PendingCardTransfer
-                                            ("trade-" ++ String.fromInt model.currentTime ++ "-" ++ card.id)
-                                            peer.id
-                                            card
-                                        )
-
-                            alreadyQueuedForAnotherPeer =
-                                existingTransfer
-                                    |> Maybe.map (\entry -> entry.peerId /= peer.id)
-                                    |> Maybe.withDefault False
+                            session =
+                                { transactionId = tradeTransactionId model
+                                , peerId = peer.id
+                                , localCards = cards
+                                , remoteCards = []
+                                , phase = AwaitingOfferResponse
+                                }
 
                             updated =
-                                if alreadyQueuedForAnotherPeer then
-                                    model
-
-                                else
-                                    { model
-                                        | pendingTradeId = Just cardId
-                                        , tradeOutbox =
-                                            if existingTransfer == Nothing then
-                                                transfer :: model.tradeOutbox
-
-                                            else
-                                                model.tradeOutbox
-                                        , log = ("Sending " ++ card.name ++ " to " ++ peer.name ++ "...") :: model.log
-                                    }
+                                { model
+                                    | tradeSession = Just session
+                                    , tradeSelection = []
+                                    , log = ("Proposed " ++ cardNames cards ++ " to " ++ peer.name ++ ".") :: model.log
+                                }
                         in
-                        if alreadyQueuedForAnotherPeer then
-                            ( { model | log = "This card is already queued for delivery to another player." :: model.log }, Cmd.none )
+                        if not (tradePacketFits (tradeOfferPacket session)) then
+                            ( { model | log = "This Bluetooth offer exceeds the 512-byte limit. Remove cards or shorten their names and artwork paths." :: model.log }, Cmd.none )
 
                         else
                             ( updated
                             , Cmd.batch
                                 [ saveState (encodeState updated)
-                                , sendTradeData
-                                    (Encode.object
-                                        [ ( "peerId", Encode.string peer.id )
-                                        , ( "id", Encode.string cardId )
-                                        , ( "packet", tradeTransferPacket transfer )
-                                        ]
-                                    )
+                                , sendTradePacket peer.id session.transactionId (tradeOfferPacket session)
                                 ]
                             )
 
-                    _ ->
-                        ( model, Cmd.none )
+                _ ->
+                    ( { model | log = "Connect to a player before proposing a card exchange." :: model.log }, Cmd.none )
 
-        TradeUpdated value ->
-            case Decode.decodeValue tradeResultDecoder value of
-                Ok ( cardId, succeeded, status ) ->
-                    if model.pendingTradeId /= Just cardId then
+        SendTradeCounter ->
+            let
+                cards =
+                    selectedTradeCards model
+            in
+            case ( model.tradeSession, model.connectedDevice ) of
+                ( Just session, Just peer ) ->
+                    if session.phase /= ChoosingReturnCards
+                        || session.peerId /= peer.id
+                        || List.length cards /= List.length model.tradeSelection
+                        || not (tradeCardsValid cards)
+                        || not (tradeCardsAvailable model cards) then
+                        ( { model | log = "Choose one or more available cards to offer in return." :: model.log }, Cmd.none )
+
+                    else
+                        let
+                            updatedSession =
+                                { session | localCards = cards, phase = AwaitingTradeCommit }
+
+                            updated =
+                                { model
+                                    | tradeSession = Just updatedSession
+                                    , tradeSelection = []
+                                    , log = ("Offered " ++ cardNames cards ++ " in return. Waiting for confirmation.") :: model.log
+                                }
+                        in
+                        if not (tradePacketFits (tradeCounterPacket updatedSession)) then
+                            ( { model | log = "This Bluetooth return offer exceeds the 512-byte limit. Remove cards or shorten their names and artwork paths." :: model.log }, Cmd.none )
+
+                        else if not (tradePacketFits (tradeCommitPacket updatedSession)) then
+                            ( { model | log = "This exchange would make its confirmation exceed the Bluetooth limit. Remove cards or shorten their IDs." :: model.log }, Cmd.none )
+
+                        else
+                            ( updated
+                            , Cmd.batch
+                                [ saveState (encodeState updated)
+                                , sendTradePacket peer.id session.transactionId (tradeCounterPacket updatedSession)
+                                ]
+                            )
+
+                _ ->
+                    ( { model | log = "Reconnect to the player before sending your return offer." :: model.log }, Cmd.none )
+
+        ConfirmTrade ->
+            case ( model.tradeSession, model.connectedDevice ) of
+                ( Just session, Just peer ) ->
+                    if session.phase /= ReviewingTrade || session.peerId /= peer.id then
                         ( model, Cmd.none )
 
                     else
-                        ( { model
-                            | pendingTradeId = Nothing
-                            , log =
-                                (if succeeded then
-                                    status ++ " Waiting for the other device to confirm."
+                        let
+                            updatedSession =
+                                { session | phase = AwaitingTradeReceipt }
 
-                                 else
-                                    status
-                                )
-                                    :: model.log
-                          }
-                        , Cmd.none
+                            updated =
+                                { model
+                                    | tradeSession = Just updatedSession
+                                    , log = "Both players agreed. Completing the card exchange..." :: model.log
+                                }
+                        in
+                        ( updated
+                        , Cmd.batch
+                            [ saveState (encodeState updated)
+                            , sendTradePacket peer.id session.transactionId (tradeCommitPacket session)
+                            ]
                         )
+
+                _ ->
+                    ( { model | log = "Reconnect to the player before confirming this exchange." :: model.log }, Cmd.none )
+
+        CancelTrade ->
+            case model.tradeSession of
+                Just session ->
+                    if session.phase == AwaitingTradeReceipt then
+                        ( { model | log = "This exchange is already being completed; reconnect to finish it." :: model.log }, Cmd.none )
+
+                    else
+                        let
+                            pendingCancellation =
+                                { session | phase = AwaitingTradeCancellation }
+
+                            updated =
+                                { model
+                                    | tradeSession = Just pendingCancellation
+                                    , tradeSelection = []
+                                    , log = "Cancellation requested. The exchange will stay pending until the other player confirms it." :: model.log
+                                }
+
+                            cancelCmd =
+                                case model.connectedDevice of
+                                    Just peer ->
+                                        if peer.id == session.peerId then
+                                            sendTradePacket peer.id session.transactionId (tradeCancelPacket session.transactionId)
+
+                                        else
+                                            Cmd.none
+
+                                    Nothing ->
+                                        Cmd.none
+                        in
+                        ( updated, Cmd.batch [ saveState (encodeState updated), cancelCmd ] )
+
+                Nothing ->
+                    ( { model | tradeSelection = [] }, Cmd.none )
+
+        TradeUpdated value ->
+            case Decode.decodeValue tradeResultDecoder value of
+                Ok ( requestId, succeeded, status ) ->
+                    let
+                        message =
+                            if model.pendingTradeId == Just requestId && succeeded then
+                                status ++ " Waiting for the other device to confirm."
+
+                            else
+                                status
+                    in
+                    ( { model
+                        | pendingTradeId =
+                            if model.pendingTradeId == Just requestId then
+                                Nothing
+
+                            else
+                                model.pendingTradeId
+                        , log =
+                            if succeeded && model.pendingTradeId /= Just requestId then
+                                model.log
+
+                            else
+                                message :: model.log
+                      }
+                    , Cmd.none
+                    )
 
                 Err _ ->
                     ( model, Cmd.none )
@@ -685,13 +1097,18 @@ update msg model =
                 , receivedPrizeTransactions = saved.receivedPrizeTransactions
                 , tradeOutbox = saved.tradeOutbox
                 , receivedTradeTransactions = saved.receivedTradeTransactions
+                , tradeSession = saved.tradeSession
                 , pendingTradeId = saved.tradeOutbox |> List.head |> Maybe.map (.card >> .id)
+                , playerName = saved.playerName
               }
-            , Cmd.none
+            , startAdvertising saved.playerName
             )
 
         ChangeTab tab ->
             ( { model | activeTab = tab, selectedCardId = Nothing }, Cmd.none )
+
+        ToggleBattleGuide ->
+            ( { model | battleGuideOpen = not model.battleGuideOpen }, Cmd.none )
 
         SetRarityFilter filter ->
             ( { model
@@ -728,7 +1145,12 @@ update msg model =
             ( { model | selectedCardId = Nothing }, Cmd.none )
 
         ToggleBattleCard cardId ->
-            if battleLocked model || not (List.any (\card -> card.id == cardId) model.collection) then
+            if battleLocked model
+                || (model.tradeSession
+                        |> Maybe.map (\session -> List.any (\card -> card.id == cardId) session.localCards)
+                        |> Maybe.withDefault False
+                   )
+                || not (List.any (\card -> card.id == cardId) model.collection) then
                 ( model, Cmd.none )
 
             else
@@ -770,6 +1192,9 @@ update msg model =
             if model.connectedDevice == Nothing then
                 ( { model | battleError = "Connect to the other player in the Trading tab before starting." }, Cmd.none )
 
+            else if model.tradeSession /= Nothing then
+                ( { model | battleError = "Finish or cancel the card exchange before starting a battle." }, Cmd.none )
+
             else if battleLocked model || model.battlePhase == BattlePreparing then
                 ( model, Cmd.none )
 
@@ -785,7 +1210,12 @@ update msg model =
                         model.connectedDevice |> Maybe.map .id
 
                     ready =
-                        { fresh | battlePhase = BattlePreparing, battleError = "", battlePeerId = peerId }
+                        { fresh
+                            | battlePhase = BattlePreparing
+                            , battleError = ""
+                            , battlePeerId = peerId
+                            , battleLocalDeck = battleDeck model
+                        }
                 in
                 ( ready
                 , prepareBattle
@@ -964,6 +1394,7 @@ resetBattleSession model =
         , battleRemoteOrder = []
         , battleResolveStarted = False
         , battleResult = Nothing
+        , battleLocalDeck = []
         , battleLocalResultHash = Nothing
         , battleRemoteResultHash = Nothing
         , battleFinalized = False
@@ -1071,6 +1502,45 @@ tradeTransferPacket entry =
         ]
 
 
+tradeOfferPacket : TradeSession -> Encode.Value
+tradeOfferPacket session =
+    tradePacketForCards "tradeOffer" session.transactionId session.localCards
+
+
+tradeCounterPacket : TradeSession -> Encode.Value
+tradeCounterPacket session =
+    tradePacketForCards "tradeCounter" session.transactionId session.localCards
+
+
+tradeCommitPacket : TradeSession -> Encode.Value
+tradeCommitPacket session =
+    Encode.object
+        [ ( "t", Encode.string "tradeCommit" )
+        , ( "v", Encode.int battleRuleVersion )
+        , ( "x", Encode.string session.transactionId )
+        , ( "a", Encode.list Encode.string (List.map .id session.localCards) )
+        , ( "b", Encode.list Encode.string (List.map .id session.remoteCards) )
+        ]
+
+
+tradeCancelPacket : String -> Encode.Value
+tradeCancelPacket transactionId =
+    Encode.object
+        [ ( "t", Encode.string "tradeCancel" )
+        , ( "v", Encode.int battleRuleVersion )
+        , ( "x", Encode.string transactionId )
+        ]
+
+
+tradeCancelAckPacket : String -> Encode.Value
+tradeCancelAckPacket transactionId =
+    Encode.object
+        [ ( "t", Encode.string "tradeCancelAck" )
+        , ( "v", Encode.int battleRuleVersion )
+        , ( "x", Encode.string transactionId )
+        ]
+
+
 prizeAckPacket : String -> Encode.Value
 prizeAckPacket transactionId =
     Encode.object
@@ -1083,6 +1553,9 @@ prizeAckPacket transactionId =
 receiveBattlePacket : String -> Decode.Value -> Model -> ( Model, Cmd Msg )
 receiveBattlePacket packetType value model =
     case packetType of
+        "hello" ->
+            receivePlayerName value model
+
         "deck" ->
             case Decode.decodeValue battleDeckPacketDecoder value of
                 Ok ( version, deck ) ->
@@ -1171,6 +1644,21 @@ receiveBattlePacket packetType value model =
         "trade" ->
             receiveTrade value model
 
+        "tradeOffer" ->
+            receiveTradeOffer value model
+
+        "tradeCounter" ->
+            receiveTradeCounter value model
+
+        "tradeCommit" ->
+            receiveTradeCommit value model
+
+        "tradeCancel" ->
+            receiveTradeCancel value model
+
+        "tradeCancelAck" ->
+            receiveTradeCancelAck value model
+
         "prizeAck" ->
             case Decode.decodeValue battleTransactionPacketDecoder value of
                 Ok ( version, transactionId ) ->
@@ -1215,6 +1703,60 @@ receiveBattlePacket packetType value model =
             ( { model | log = "An unknown Bluetooth message was ignored." :: model.log }, Cmd.none )
 
 
+playerNamePacket : String -> Encode.Value
+playerNamePacket name =
+    Encode.object
+        [ ( "t", Encode.string "hello" )
+        , ( "v", Encode.int battleRuleVersion )
+        , ( "n", Encode.string name )
+        ]
+
+
+receivePlayerName : Decode.Value -> Model -> ( Model, Cmd Msg )
+receivePlayerName value model =
+    case Decode.decodeValue
+        (Decode.map2 Tuple.pair
+            (Decode.field "v" Decode.int)
+            (Decode.field "n" Decode.string)
+        )
+        value
+    of
+        Ok ( version, name ) ->
+            if version /= battleRuleVersion
+                || String.isEmpty (String.trim name)
+                || utf8ByteLength name > maxAdvertisingNameBytes then
+                ( model, Cmd.none )
+
+            else
+                case model.connectedDevice of
+                    Just peer ->
+                        let
+                            updatedPeer =
+                                { peer | name = name }
+                        in
+                        ( { model
+                            | connectedDevice = Just updatedPeer
+                            , discoveredDevices =
+                                List.map
+                                    (\device ->
+                                        if device.id == peer.id then
+                                            { device | name = name }
+
+                                        else
+                                            device
+                                    )
+                                    model.discoveredDevices
+                          }
+                        , Cmd.none
+                        )
+
+                    Nothing ->
+                        ( model, Cmd.none )
+
+        Err _ ->
+            ( model, Cmd.none )
+
+
 receiveTradeCard : Decode.Value -> Model -> ( Model, Cmd Msg )
 receiveTradeCard value model =
     case Decode.decodeValue tradeCardDecoder value of
@@ -1227,6 +1769,7 @@ receiveTradeCard value model =
                     updated =
                         { model
                             | collection = card :: model.collection
+                            , stats = recordTrade 1 model.stats
                             , log = ("Received " ++ card.name) :: model.log
                         }
                 in
@@ -1328,6 +1871,7 @@ receiveTrade value model =
                     updated =
                         { model
                             | collection = receivedCard :: model.collection
+                            , stats = recordTrade 1 model.stats
                             , receivedTradeTransactions = transactionId :: model.receivedTradeTransactions
                             , log = ("Received " ++ receivedCard.name ++ " by trade.") :: model.log
                         }
@@ -1341,6 +1885,305 @@ receiveTrade value model =
 
         Err _ ->
             ( { model | log = "An invalid card trade was ignored." :: model.log }, Cmd.none )
+
+
+receiveTradeOffer : Decode.Value -> Model -> ( Model, Cmd Msg )
+receiveTradeOffer value model =
+    case Decode.decodeValue tradeCardListPacketDecoder value of
+        Ok ( version, transactionId, offeredCards ) ->
+            case model.connectedDevice of
+                Nothing ->
+                    ( { model | log = "A card exchange offer arrived without an active player connection." :: model.log }, Cmd.none )
+
+                Just peer ->
+                    case model.tradeSession of
+                        Just session ->
+                            if session.transactionId == transactionId && session.peerId == peer.id then
+                                ( model, Cmd.none )
+
+                            else
+                                ( { model | log = "Another card exchange is already in progress; the new offer was ignored." :: model.log }, Cmd.none )
+
+                        Nothing ->
+                            if version /= battleRuleVersion then
+                                ( { model | log = "The player uses an unsupported card exchange version." :: model.log }, Cmd.none )
+
+                            else if not (tradeCardsValid offeredCards) then
+                                ( { model | log = "A card exchange offer had invalid or repeated cards and was rejected." :: model.log }, Cmd.none )
+
+                            else
+                                let
+                                    session =
+                                        { transactionId = transactionId
+                                        , peerId = peer.id
+                                        , localCards = []
+                                        , remoteCards = offeredCards
+                                        , phase = ChoosingReturnCards
+                                        }
+
+                                    updated =
+                                        { model
+                                            | tradeSession = Just session
+                                            , tradeSelection = []
+                                            , log = ("Trade offer received: " ++ cardNames offeredCards ++ ". Choose cards to exchange.") :: model.log
+                                        }
+                                in
+                                ( updated, saveState (encodeState updated) )
+
+        Err _ ->
+            ( { model | log = "An unreadable card exchange offer was ignored." :: model.log }, Cmd.none )
+
+
+receiveTradeCounter : Decode.Value -> Model -> ( Model, Cmd Msg )
+receiveTradeCounter value model =
+    case Decode.decodeValue tradeCardListPacketDecoder value of
+        Ok ( version, transactionId, returnCards ) ->
+            case ( model.connectedDevice, model.tradeSession ) of
+                ( Just peer, Just session ) ->
+                    if version == battleRuleVersion
+                        && peer.id == session.peerId
+                        && transactionId == session.transactionId
+                        && (session.phase == ReviewingTrade || session.phase == AwaitingTradeReceipt)
+                        && returnCards == session.remoteCards then
+                        ( model, Cmd.none )
+
+                    else if version /= battleRuleVersion
+                        || peer.id /= session.peerId
+                        || transactionId /= session.transactionId
+                        || session.phase /= AwaitingOfferResponse then
+                        ( { model | log = "A card exchange response did not match the pending offer." :: model.log }, Cmd.none )
+
+                    else if not (tradeCardsValid returnCards) then
+                        ( { model | log = "The return offer had invalid or repeated cards and was rejected." :: model.log }, Cmd.none )
+
+                    else if not (tradePacketFits (tradeCommitPacket { session | remoteCards = returnCards })) then
+                        let
+                            updatedSession =
+                                { session | phase = AwaitingTradeCancellation }
+
+                            updated =
+                                { model
+                                    | tradeSession = Just updatedSession
+                                    , log = "The complete exchange exceeds the Bluetooth confirmation limit. Cancelling it safely." :: model.log
+                                }
+                        in
+                        ( updated
+                        , Cmd.batch
+                            [ saveState (encodeState updated)
+                            , sendTradePacket peer.id transactionId (tradeCancelPacket transactionId)
+                            ]
+                        )
+
+                    else
+                        let
+                            updatedSession =
+                                { session | remoteCards = returnCards, phase = ReviewingTrade }
+
+                            updated =
+                                { model
+                                    | tradeSession = Just updatedSession
+                                    , log = ("Return offer received: " ++ cardNames returnCards ++ ". Review the full exchange.") :: model.log
+                                }
+                        in
+                        ( updated, saveState (encodeState updated) )
+
+                _ ->
+                    ( { model | log = "A card exchange response arrived without its matching offer." :: model.log }, Cmd.none )
+
+        Err _ ->
+            ( { model | log = "An unreadable card exchange response was ignored." :: model.log }, Cmd.none )
+
+
+receiveTradeCommit : Decode.Value -> Model -> ( Model, Cmd Msg )
+receiveTradeCommit value model =
+    case Decode.decodeValue tradeCommitPacketDecoder value of
+        Ok commit ->
+            if commit.version /= battleRuleVersion then
+                ( { model | log = "The player uses an unsupported card exchange version." :: model.log }, Cmd.none )
+
+            else if List.member commit.transactionId model.receivedTradeTransactions then
+                ( model, sendBattlePacket (model.connectedDevice |> Maybe.map .id) (tradeAckPacket commit.transactionId) )
+
+            else
+                case ( model.connectedDevice, model.tradeSession ) of
+                    ( Just peer, Just session ) ->
+                        if peer.id /= session.peerId
+                            || commit.transactionId /= session.transactionId
+                            || session.phase /= AwaitingTradeCommit
+                            || commit.offeredIds /= List.map .id session.remoteCards
+                            || commit.returnIds /= List.map .id session.localCards then
+                            ( { model | log = "The card exchange confirmation did not match the agreed cards." :: model.log }, Cmd.none )
+
+                        else if not (tradeCardsValid session.remoteCards)
+                            || not (tradeCardsValid session.localCards)
+                            || not (tradeCardsAvailable model session.localCards) then
+                            ( { model | log = "The agreed cards are no longer available; the exchange was not completed." :: model.log }, Cmd.none )
+
+                        else
+                            let
+                                swapped =
+                                    applyTradeCards commit.transactionId model session.localCards session.remoteCards
+
+                                updated =
+                                    { swapped
+                                        | tradeSession = Nothing
+                                        , tradeSelection = []
+                                        , receivedTradeTransactions = commit.transactionId :: model.receivedTradeTransactions
+                                        , log =
+                                            ("Exchange complete: received "
+                                                ++ cardNames session.remoteCards
+                                                ++ " for "
+                                                ++ cardNames session.localCards
+                                                ++ "."
+                                            )
+                                                :: model.log
+                                    }
+                            in
+                            ( updated
+                            , Cmd.batch
+                                [ saveState (encodeState updated)
+                                , sendBattlePacket (Just peer.id) (tradeAckPacket commit.transactionId)
+                                ]
+                            )
+
+                    _ ->
+                        ( { model | log = "A card exchange confirmation arrived without its matching offer." :: model.log }, Cmd.none )
+
+        Err _ ->
+            ( { model | log = "An unreadable card exchange confirmation was ignored." :: model.log }, Cmd.none )
+
+
+receiveTradeCancel : Decode.Value -> Model -> ( Model, Cmd Msg )
+receiveTradeCancel value model =
+    case Decode.decodeValue battleTransactionPacketDecoder value of
+        Ok ( version, transactionId ) ->
+            case model.connectedDevice of
+                Just peer ->
+                    if version /= battleRuleVersion then
+                        ( model, Cmd.none )
+
+                    else
+                        case model.tradeSession of
+                            Just session ->
+                                if peer.id == session.peerId && transactionId == session.transactionId then
+                                    if session.phase == AwaitingTradeReceipt then
+                                        ( { model | log = "A cancel request arrived after the exchange was committed; reconnect to finish delivery." :: model.log }, Cmd.none )
+
+                                    else
+                                        let
+                                            updated =
+                                                { model
+                                                    | tradeSession = Nothing
+                                                    , tradeSelection = []
+                                                    , log = "The other player cancelled the card exchange." :: model.log
+                                                }
+                                        in
+                                        ( updated
+                                        , Cmd.batch
+                                            [ saveState (encodeState updated)
+                                            , sendTradePacket peer.id transactionId (tradeCancelAckPacket transactionId)
+                                            ]
+                                        )
+
+                                else
+                                    ( model, sendTradePacket peer.id transactionId (tradeCancelAckPacket transactionId) )
+
+                            Nothing ->
+                                ( model, sendTradePacket peer.id transactionId (tradeCancelAckPacket transactionId) )
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        Err _ ->
+            ( { model | log = "An unreadable card exchange cancellation was ignored." :: model.log }, Cmd.none )
+
+
+receiveTradeCancelAck : Decode.Value -> Model -> ( Model, Cmd Msg )
+receiveTradeCancelAck value model =
+    case Decode.decodeValue battleTransactionPacketDecoder value of
+        Ok ( version, transactionId ) ->
+            case ( model.connectedDevice, model.tradeSession ) of
+                ( Just peer, Just session ) ->
+                    if version /= battleRuleVersion
+                        || peer.id /= session.peerId
+                        || transactionId /= session.transactionId
+                        || session.phase /= AwaitingTradeCancellation then
+                        ( model, Cmd.none )
+
+                    else
+                        let
+                            updated =
+                                { model
+                                    | tradeSession = Nothing
+                                    , tradeSelection = []
+                                    , log = "Card exchange cancellation confirmed. No cards changed hands." :: model.log
+                                }
+                        in
+                        ( updated, saveState (encodeState updated) )
+
+                _ ->
+                    ( model, Cmd.none )
+
+        Err _ ->
+            ( { model | log = "An unreadable card exchange cancellation reply was ignored." :: model.log }, Cmd.none )
+
+
+applyTradeCards : String -> Model -> List Card -> List Card -> Model
+applyTradeCards transactionId model localCards remoteCards =
+    let
+        localIds =
+            List.map .id localCards
+
+        remaining =
+            List.filter (\card -> not (List.member card.id localIds)) model.collection
+
+        imported =
+            importTradeCards transactionId remaining remoteCards
+
+        importTradeCards id existing cards =
+            let
+                addCards remainingCards accumulated =
+                    case remainingCards of
+                        [] ->
+                            accumulated
+
+                        card :: rest ->
+                            let
+                                occupied =
+                                    existing ++ accumulated
+
+                                cardId =
+                                    if List.any (\owned -> owned.id == card.id) occupied then
+                                        uniqueTradeCardId ("exchange-" ++ id ++ "-" ++ card.id) occupied
+
+                                    else
+                                        card.id
+                            in
+                            addCards rest (accumulated ++ [ { card | id = cardId } ])
+
+                uniqueTradeCardId candidate occupied =
+                    if List.any (\owned -> owned.id == candidate) occupied then
+                        uniqueTradeCardId (candidate ++ "-copy") occupied
+
+                    else
+                        candidate
+            in
+            addCards cards []
+
+    in
+    { model
+        | collection = imported ++ remaining
+        , stats = recordTrade (List.length localCards + List.length remoteCards) model.stats
+        , lastDrawn =
+            imported
+                ++ List.filter (\card -> not (List.member card.id localIds)) model.lastDrawn
+        , selectedCardId =
+            if model.selectedCardId |> Maybe.map (\cardId -> List.member cardId localIds) |> Maybe.withDefault False then
+                Nothing
+
+            else
+                model.selectedCardId
+    }
 
 
 receiveTradeAck : Decode.Value -> Model -> ( Model, Cmd Msg )
@@ -1372,13 +2215,48 @@ receiveTradeAck value model =
 
                                         else
                                             model.selectedCardId
+                                    , stats = recordTrade 1 model.stats
                                     , log = ("Trade confirmed: " ++ entry.card.name ++ " was delivered.") :: model.log
                                 }
                         in
                         ( updated, saveState (encodeState updated) )
 
                 Nothing ->
-                    ( model, Cmd.none )
+                    case model.tradeSession of
+                        Just session ->
+                            if version /= battleRuleVersion
+                                || transactionId /= session.transactionId
+                                || session.phase /= AwaitingTradeReceipt
+                                || (model.connectedDevice |> Maybe.map .id) /= Just session.peerId then
+                                ( model, Cmd.none )
+
+                            else if not (tradeCardsAvailable model session.localCards)
+                                || not (tradeCardsValid session.remoteCards) then
+                                ( { model | log = "The agreed cards are no longer available; reconnect and resolve this exchange." :: model.log }, Cmd.none )
+
+                            else
+                                let
+                                    swapped =
+                                        applyTradeCards transactionId model session.localCards session.remoteCards
+
+                                    updated =
+                                        { swapped
+                                            | tradeSession = Nothing
+                                            , tradeSelection = []
+                                            , log =
+                                                ("Trade complete: gave "
+                                                    ++ cardNames session.localCards
+                                                    ++ " and received "
+                                                    ++ cardNames session.remoteCards
+                                                    ++ "."
+                                                )
+                                                    :: model.log
+                                        }
+                                in
+                                ( updated, saveState (encodeState updated) )
+
+                        Nothing ->
+                            ( model, Cmd.none )
 
         Err _ ->
             ( model, Cmd.none )
@@ -1548,6 +2426,37 @@ maybeResolveBattle model =
             ( model, Cmd.none )
 
 
+recordBattleResult : Bool -> Bool -> PlayerStats -> PlayerStats
+recordBattleResult isDraw localWon stats =
+    { stats
+        | battlesPlayed = stats.battlesPlayed + 1
+        , battlesWon =
+            stats.battlesWon
+                + (if not isDraw && localWon then
+                    1
+
+                   else
+                    0
+                  )
+        , battlesLost =
+            stats.battlesLost
+                + (if not isDraw && not localWon then
+                    1
+
+                   else
+                    0
+                  )
+        , battlesDrawn =
+            stats.battlesDrawn
+                + (if isDraw then
+                    1
+
+                   else
+                    0
+                  )
+    }
+
+
 maybeFinalizeBattle : Model -> Cmd Msg -> ( Model, Cmd Msg )
 maybeFinalizeBattle model extraCmd =
     case ( model.battleResult, model.battleLocalResultHash, model.battleRemoteResultHash ) of
@@ -1564,6 +2473,7 @@ maybeFinalizeBattle model extraCmd =
                         { model
                             | battlePhase = BattleDrawn
                             , battleFinalized = True
+                            , stats = recordBattleResult True False model.stats
                             , log = "The battle ended in a draw. No card changed hands." :: model.log
                         }
                 in
@@ -1576,7 +2486,10 @@ maybeFinalizeBattle model extraCmd =
                             || (result.winner == "B" && not model.battleLocalIsA)
 
                     updated =
-                        { model | battleFinalized = True }
+                        { model
+                            | battleFinalized = True
+                            , stats = recordBattleResult False localWon model.stats
+                        }
                 in
                 if localWon then
                     let
@@ -1998,8 +2911,7 @@ cardTemplateDecoder =
 encodeTradeCard : Card -> Encode.Value
 encodeTradeCard card =
     Encode.object
-        [ ( "t", Encode.string "card" )
-        , ( "i", Encode.string card.id )
+        ([ ( "i", Encode.string card.id )
         , ( "n", Encode.string card.name )
         , ( "r", Encode.int (rarityCode card.rarity) )
         , ( "h", Encode.int card.stats.health )
@@ -2008,8 +2920,12 @@ encodeTradeCard card =
         , ( "x", Encode.int card.stats.specialAttack )
         , ( "y", Encode.int card.stats.specialDefense )
         , ( "s", Encode.int card.stats.speed )
-        , ( "u", card.artUrl |> Maybe.map Encode.string |> Maybe.withDefault Encode.null )
-        ]
+         ]
+            ++ (card.artUrl
+                    |> Maybe.map (\artUrl -> [ ( "u", Encode.string artUrl ) ])
+                    |> Maybe.withDefault []
+               )
+        )
 
 
 tradeCardDecoder : Decode.Decoder Card
@@ -2212,6 +3128,23 @@ prizePacketDecoder =
         (Decode.field "c" transferCardDecoder)
 
 
+tradeCardListPacketDecoder : Decode.Decoder ( Int, String, List Card )
+tradeCardListPacketDecoder =
+    Decode.map3 (\version transactionId cards -> ( version, transactionId, cards ))
+        (Decode.field "v" Decode.int)
+        (Decode.field "x" Decode.string)
+        (Decode.field "c" (Decode.list tradeCardDecoder))
+
+
+tradeCommitPacketDecoder : Decode.Decoder TradeCommit
+tradeCommitPacketDecoder =
+    Decode.map4 TradeCommit
+        (Decode.field "v" Decode.int)
+        (Decode.field "x" Decode.string)
+        (Decode.field "a" (Decode.list Decode.string))
+        (Decode.field "b" (Decode.list Decode.string))
+
+
 battleRevealResultDecoder : Decode.Decoder BattleRevealCheck
 battleRevealResultDecoder =
     Decode.map5 BattleRevealCheck
@@ -2260,10 +3193,84 @@ battleWriteResultDecoder =
         (Decode.field "status" Decode.string)
 
 
+tradePhaseToString : TradePhase -> String
+tradePhaseToString phase =
+    case phase of
+        AwaitingOfferResponse ->
+            "awaiting-offer-response"
+
+        ChoosingReturnCards ->
+            "choosing-return-cards"
+
+        AwaitingTradeCommit ->
+            "awaiting-trade-commit"
+
+        ReviewingTrade ->
+            "reviewing-trade"
+
+        AwaitingTradeReceipt ->
+            "awaiting-trade-receipt"
+
+        AwaitingTradeCancellation ->
+            "awaiting-trade-cancellation"
+
+
+tradePhaseDecoder : Decode.Decoder TradePhase
+tradePhaseDecoder =
+    Decode.string
+        |> Decode.andThen
+            (\phase ->
+                case phase of
+                    "awaiting-offer-response" ->
+                        Decode.succeed AwaitingOfferResponse
+
+                    "choosing-return-cards" ->
+                        Decode.succeed ChoosingReturnCards
+
+                    "awaiting-trade-commit" ->
+                        Decode.succeed AwaitingTradeCommit
+
+                    "reviewing-trade" ->
+                        Decode.succeed ReviewingTrade
+
+                    "awaiting-trade-receipt" ->
+                        Decode.succeed AwaitingTradeReceipt
+
+                    "awaiting-trade-cancellation" ->
+                        Decode.succeed AwaitingTradeCancellation
+
+                    _ ->
+                        Decode.fail "Unknown card exchange phase."
+            )
+
+
+encodeTradeSession : TradeSession -> Encode.Value
+encodeTradeSession session =
+    Encode.object
+        [ ( "transactionId", Encode.string session.transactionId )
+        , ( "peerId", Encode.string session.peerId )
+        , ( "localCards", Encode.list encodeCard session.localCards )
+        , ( "remoteCards", Encode.list encodeCard session.remoteCards )
+        , ( "phase", Encode.string (tradePhaseToString session.phase) )
+        ]
+
+
+tradeSessionDecoder : Decode.Decoder TradeSession
+tradeSessionDecoder =
+    Decode.map5 TradeSession
+        (Decode.field "transactionId" Decode.string)
+        (Decode.field "peerId" Decode.string)
+        (Decode.field "localCards" (Decode.list cardDecoder))
+        (Decode.field "remoteCards" (Decode.list cardDecoder))
+        (Decode.field "phase" tradePhaseDecoder)
+
+
 encodeState : Model -> Encode.Value
 encodeState model =
     Encode.object
         [ ( "collection", Encode.list encodeCard model.collection )
+        , ( "stats", encodePlayerStats model.stats )
+        , ( "playerName", Encode.string model.playerName )
         , ( "tokens", Encode.int model.tokens )
         , ( "lastDrawTime", Encode.int model.lastDrawTime )
         , ( "nextCardId", Encode.int model.nextCardId )
@@ -2272,7 +3279,42 @@ encodeState model =
         , ( "receivedPrizeTransactions", Encode.list Encode.string model.receivedPrizeTransactions )
         , ( "tradeOutbox", Encode.list encodePendingTransfer model.tradeOutbox )
         , ( "receivedTradeTransactions", Encode.list Encode.string model.receivedTradeTransactions )
+        , ( "tradeSession", model.tradeSession |> Maybe.map encodeTradeSession |> Maybe.withDefault Encode.null )
         ]
+
+
+encodePlayerStats : PlayerStats -> Encode.Value
+encodePlayerStats stats =
+    Encode.object
+        [ ( "packsDrawn", Encode.int stats.packsDrawn )
+        , ( "battlesPlayed", Encode.int stats.battlesPlayed )
+        , ( "battlesWon", Encode.int stats.battlesWon )
+        , ( "battlesLost", Encode.int stats.battlesLost )
+        , ( "battlesDrawn", Encode.int stats.battlesDrawn )
+        , ( "tradesCompleted", Encode.int stats.tradesCompleted )
+        , ( "cardsTraded", Encode.int stats.cardsTraded )
+        ]
+
+
+playerStatsDecoder : Decode.Decoder PlayerStats
+playerStatsDecoder =
+    Decode.map7 PlayerStats
+        (statField "packsDrawn")
+        (statField "battlesPlayed")
+        (statField "battlesWon")
+        (statField "battlesLost")
+        (statField "battlesDrawn")
+        (statField "tradesCompleted")
+        (statField "cardsTraded")
+
+
+statField : String -> Decode.Decoder Int
+statField fieldName =
+    Decode.oneOf
+        [ Decode.field fieldName Decode.int
+        , Decode.succeed 0
+        ]
+        |> Decode.map (max 0)
 
 
 decodeSavedState : Decode.Value -> Model
@@ -2306,6 +3348,10 @@ decodeSavedState value =
             Decode.decodeValue (Decode.field "collection" (Decode.list cardDecoder)) value
                 |> Result.withDefault []
 
+        stats =
+            Decode.decodeValue (Decode.field "stats" playerStatsDecoder) value
+                |> Result.withDefault emptyPlayerStats
+
         tokens =
             Decode.decodeValue (Decode.field "tokens" Decode.int) value
                 |> Result.withDefault 0
@@ -2317,6 +3363,18 @@ decodeSavedState value =
         nextCardId =
             Decode.decodeValue (Decode.field "nextCardId" Decode.int) value
                 |> Result.withDefault (List.length collection)
+
+        playerName =
+            Decode.decodeValue (Decode.field "playerName" Decode.string) value
+                |> Result.withDefault defaultPlayerName
+                |> String.trim
+                |> (\name ->
+                        if String.isEmpty name || utf8ByteLength name > maxAdvertisingNameBytes then
+                            defaultPlayerName
+
+                        else
+                            name
+                   )
 
         battleSelection =
             Decode.decodeValue (Decode.field "battleSelection" (Decode.list Decode.string)) value
@@ -2337,24 +3395,33 @@ decodeSavedState value =
         receivedTradeTransactions =
             Decode.decodeValue (Decode.field "receivedTradeTransactions" (Decode.list Decode.string)) value
                 |> Result.withDefault []
+
+        tradeSession =
+            Decode.decodeValue (Decode.field "tradeSession" (Decode.nullable tradeSessionDecoder)) value
+                |> Result.withDefault Nothing
     in
     { cardCatalog = catalog
     , catalogError = catalogError
     , collection = collection
     , tokens = max 0 tokens
+    , stats = stats
     , lastDrawTime = max 0 lastDrawTime
     , currentTime = 0
     , nextCardId = max 0 nextCardId
     , drawPending = False
     , lastDrawn = []
+    , recentDrawExpanded = False
     , discoveredDevices = []
     , connectedDevice = Nothing
     , connectionStatus = "Not connected"
-    , advertisingStatus = "Starting broadcast..."
+    , advertisingStatus = "Starting..."
+    , playerName = playerName
     , scanning = False
+    , tradeSelection = []
     , pendingTradeId = Nothing
     , log = []
     , activeTab = CardsTab
+    , battleGuideOpen = False
     , rarityFilter = Nothing
     , sortOrder = "newest"
     , selectedCardId = Nothing
@@ -2374,6 +3441,7 @@ decodeSavedState value =
     , battleRemoteOrder = []
     , battleResolveStarted = False
     , battleResult = Nothing
+    , battleLocalDeck = []
     , battleLocalResultHash = Nothing
     , battleRemoteResultHash = Nothing
     , battleFinalized = False
@@ -2383,6 +3451,7 @@ decodeSavedState value =
     , receivedPrizeTransactions = receivedPrizeTransactions
     , tradeOutbox = tradeOutbox
     , receivedTradeTransactions = receivedTradeTransactions
+    , tradeSession = tradeSession
     }
 
 
@@ -2430,6 +3499,17 @@ sendBattlePacket peerId packet =
         )
 
 
+sendTradePacket : String -> String -> Encode.Value -> Cmd Msg
+sendTradePacket peerId transactionId packet =
+    sendTradeData
+        (Encode.object
+            [ ( "peerId", Encode.string peerId )
+            , ( "id", Encode.string transactionId )
+            , ( "packet", packet )
+            ]
+        )
+
+
 port prepareBattle : Encode.Value -> Cmd msg
 
 
@@ -2439,7 +3519,7 @@ port verifyBattleReveal : Encode.Value -> Cmd msg
 port resolveBattle : Encode.Value -> Cmd msg
 
 
-port startAdvertising : () -> Cmd msg
+port startAdvertising : String -> Cmd msg
 
 
 port saveState : Encode.Value -> Cmd msg
@@ -2527,18 +3607,20 @@ view model =
 
                 BattleTab ->
                     viewBattlePage model
+
+                StatsTab ->
+                    viewStatsPage model
     in
     div [ class "app-shell" ]
         [ header [ class "topbar" ]
             [ div [ class "brand" ]
                 [ div [ class "brand-sigil", title "Card Vault" ] [ text "✦" ]
                 , div []
-                    [ p [ class "eyebrow" ] [ text "THE REALM OF" ]
-                    , h1 [] [ text "Card Vault" ]
+                    [ h1 [] [ text "Card Vault" ]
                     ]
                 ]
             , div [ class "topbar-status" ]
-                [ span [ class "status-dot" ] []
+                [ span [ class "status-dot", attribute "aria-hidden" "true" ] []
                 , span [] [ text model.advertisingStatus ]
                 ]
             ]
@@ -2548,48 +3630,47 @@ view model =
             , viewActivity model.log
             , viewSelectedCard model
             ]
-        , footer [ class "footer" ] [ text "An offline realm • Your collection is stored on this device" ]
         ]
 
 
 viewTabs : Tab -> Html Msg
 viewTabs activeTab =
-    nav [ class "tab-nav" ]
-        [ tabButton activeTab CardsTab "Cards"
-        , tabButton activeTab TradingTab "Trading"
-        , tabButton activeTab BattleTab "Battle · WIP"
+    nav [ class "tab-nav", attribute "aria-label" "Main navigation" ]
+        [ tabButton activeTab CardsTab "Cards" "♢"
+        , tabButton activeTab TradingTab "Trading" "⇄"
+        , tabButton activeTab BattleTab "Battle" "⚔"
+        , tabButton activeTab StatsTab "Stats" "▤"
         ]
 
 
-tabButton : Tab -> Tab -> String -> Html Msg
-tabButton activeTab tab label =
+tabButton : Tab -> Tab -> String -> String -> Html Msg
+tabButton activeTab tab label icon =
     button
         [ class (if activeTab == tab then "tab-button active" else "tab-button")
         , onClick (ChangeTab tab)
+        , attribute "aria-current"
+            (if activeTab == tab then
+                "page"
+
+             else
+                "false"
+            )
         ]
-        [ text label ]
+        [ span [ class "tab-icon", attribute "aria-hidden" "true" ] [ text icon ]
+        , span [ class "tab-label" ] [ text label ]
+        ]
 
 
 viewCardsPage : Model -> Int -> Bool -> Int -> Html Msg
 viewCardsPage model remaining drawReady timerProgress =
     section []
-        [ section [ class "welcome-panel" ]
-            [ div [ class "welcome-copy" ]
-                [ p [ class "eyebrow" ] [ text "YOUR OFFLINE COLLECTION" ]
-                , h2 [] [ text "A new legend begins with a single card." ]
-                , p [ class "muted" ] [ text "Gather a pack, grow your vault, and trade with nearby players over Bluetooth." ]
-                ]
-            , div [ class "welcome-emblem" ] [ text "ᛟ" ]
-            ]
-        , section [ class "panel draw-panel draw-card-panel" ]
+        [ section [ class "panel draw-panel draw-card-panel" ]
             [ div [ class "panel-heading" ]
                 [ div []
-                    [ p [ class "eyebrow" ] [ text "THE DAILY SUMMON" ]
-                    , h2 [] [ text "Draw a pack" ]
+                    [ h2 [] [ text "Draw a pack" ]
                     ]
-                , span [ class "pack-count" ] [ text "5 CARDS" ]
+                , span [ class "pack-count" ] [ text "5 per pack" ]
                 ]
-            , p [ class "muted" ] [ text "A fresh pack is ready every hour. Cards stay in your vault until you trade or dismiss them." ]
             , div [ class "timer-row" ]
                 [ span [ class "timer-label" ] [ text (if remaining == 0 then "NEXT PACK" else "NEXT PACK IN") ]
                 , span [ class (if remaining == 0 then "timer-value timer-ready" else "timer-value") ]
@@ -2605,31 +3686,22 @@ viewCardsPage model remaining drawReady timerProgress =
                     ]
                     [ text
                         (if model.drawPending then
-                            "Drawing pack..."
+                            "Drawing..."
 
                          else if remaining == 0 then
                             "Draw 5 Cards"
 
                          else if drawReady then
-                            "Draw Early · 10 Tokens"
+                            "Draw early · 10 tokens"
 
                          else
-                            "Pack Sealed"
+                            "Draw 5 cards"
                         )
                     ]
                 , div [ class "token-note" ]
                     [ span [ class "token-icon" ] [ text "✧" ]
                     , span [] [ text (String.fromInt model.tokens ++ " / 10 tokens") ]
                     ]
-                ]
-            , p [ class "hint" ]
-                [ text
-                    (if remaining > 0 then
-                        "Spend 10 tokens to draw early. Dismissing a card earns tokens based on its rarity."
-
-                     else
-                        "Your next pack is ready. Dismiss cards for tokens when you want an early draw."
-                    )
                 ]
             ]
         , if model.catalogError == "" then
@@ -2644,18 +3716,38 @@ viewCardsPage model remaining drawReady timerProgress =
             section [ class "recent-draw" ]
                 [ div [ class "section-heading" ]
                     [ div []
-                        [ p [ class "eyebrow" ] [ text "FRESH FROM THE DECK" ]
-                        , h2 [] [ text "Your new cards" ]
+                        [ h2 [] [ text "Your new cards" ]
                         ]
-                    , span [ class "muted small" ] [ text (String.fromInt (List.length model.lastDrawn) ++ " added to your vault") ]
+                    , button
+                        [ class "button button-outline recent-toggle"
+                        , onClick ToggleRecentDraw
+                        , attribute "aria-expanded"
+                            (if model.recentDrawExpanded then
+                                "true"
+
+                             else
+                                "false"
+                            )
+                        ]
+                        [ text
+                            (if model.recentDrawExpanded then
+                                "Hide"
+
+                             else
+                                "Show · " ++ String.fromInt (List.length model.lastDrawn)
+                            )
+                        ]
                     ]
-                , div [ class "card-grid recent-grid" ] (List.map (viewCard model) model.lastDrawn)
+                , if model.recentDrawExpanded then
+                    div [ class "card-grid recent-grid" ] (List.map (viewCard model) model.lastDrawn)
+
+                  else
+                    text ""
                 ]
         , section [ class "collection-section" ]
             [ div [ class "section-heading" ]
                 [ div []
-                    [ p [ class "eyebrow" ] [ text "YOUR KEEP" ]
-                    , h2 [] [ text "Card collection" ]
+                    [ h2 [] [ text "Cards" ]
                     ]
                 , span [ class "collection-count" ]
                     [ text (String.fromInt (List.length model.collection) ++ " cards") ]
@@ -2663,8 +3755,7 @@ viewCardsPage model remaining drawReady timerProgress =
             , if List.isEmpty model.collection then
                 div [ class "empty-state" ]
                     [ div [ class "empty-mark" ] [ text "✧" ]
-                    , h3 [] [ text "Your vault awaits its first legend" ]
-                    , p [ class "muted" ] [ text "Draw your first pack to see your cards here." ]
+                    , h3 [] [ text "No cards yet" ]
                     ]
 
               else
@@ -2695,9 +3786,7 @@ viewCardsPage model remaining drawReady timerProgress =
                         ]
                     , if List.isEmpty (visibleCards model) then
                         div [ class "empty-state filtered-empty" ]
-                            [ h3 [] [ text "No cards match these filters" ]
-                            , p [ class "muted" ] [ text "Try a different rarity or sort selection." ]
-                            ]
+                            [ h3 [] [ text "No matching cards" ] ]
 
                       else
                         div [ class "card-grid" ] (List.map (viewCard model) (visibleCards model))
@@ -2736,9 +3825,7 @@ viewTradingPage model connectedName =
     section [ class "page-content" ]
         [ div [ class "section-heading page-heading" ]
             [ div []
-                [ p [ class "eyebrow" ] [ text "NEARBY PLAYERS" ]
-                , h2 [] [ text "Bluetooth trading" ]
-                , p [ class "muted" ] [ text "Connect with another player, then choose a card from your collection to send." ]
+                [ h2 [] [ text "Trade" ]
                 ]
             , span [ class "trade-mark" ] [ text "⌁" ]
             ]
@@ -2750,9 +3837,34 @@ viewTradingPage model connectedName =
             , div [ class "connection-card" ]
                 [ span [ class (if model.connectedDevice == Nothing then "connection-indicator" else "connection-indicator connected") ] []
                 , div []
-                    [ h3 [] [ text connectedName ]
-                    , p [ class "muted small" ] [ text model.advertisingStatus ]
+                    [ h3 [] [ text connectedName ] ]
+                ]
+            , div [ class "advertising-name-panel" ]
+                [ label [ class "advertising-name-label", attribute "for" "advertising-name" ]
+                    [ text "Player name" ]
+                , div [ class "advertising-name-control" ]
+                    [ Html.input
+                        [ class "advertising-name-input"
+                        , attribute "id" "advertising-name"
+                        , attribute "type" "text"
+                        , attribute "maxlength" "12"
+                        , attribute "aria-label" "Player name"
+                        , value model.playerName
+                        , onInput SetAdvertisingName
+                        ]
+                        []
+                    , button
+                        [ class "button button-small button-gold"
+                        , onClick ApplyAdvertisingName
+                        , disabled
+                            (String.isEmpty (String.trim model.playerName)
+                                || utf8ByteLength model.playerName > maxAdvertisingNameBytes
+                            )
+                        ]
+                        [ text "Save" ]
                     ]
+                , span [ class "advertising-name-count" ]
+                    [ text (String.fromInt (utf8ByteLength model.playerName) ++ " / " ++ String.fromInt maxAdvertisingNameBytes ++ " bytes") ]
                 ]
             , div [ class "trade-actions" ]
                 [ button [ class "button button-outline", onClick ScanDevices, disabled model.scanning ]
@@ -2760,32 +3872,231 @@ viewTradingPage model connectedName =
                 , button
                     [ class "button button-quiet"
                     , onClick StartAdvertising
-                    , disabled (model.advertisingStatus == "Starting broadcast...")
+                    , disabled (model.advertisingStatus == "Starting...")
                     ]
-                    [ text "Restart broadcast" ]
+                    [ text "Restart" ]
                 ]
             , if List.isEmpty model.discoveredDevices then
-                p [ class "hint device-hint" ] [ text "Keep Bluetooth on and find a nearby player to begin trading." ]
+                text ""
 
               else
                 ul [ class "device-list" ] (List.map viewDevice model.discoveredDevices)
             ]
+        , viewTradeSession model
         , section [ class "collection-section" ]
             [ div [ class "section-heading" ]
                 [ div []
-                    [ p [ class "eyebrow" ] [ text "CHOOSE A CARD" ]
-                    , h2 [] [ text "Your collection" ]
+                    [ h2 []
+                        [ text
+                            (if model.tradeSession |> Maybe.map (\session -> session.phase == ChoosingReturnCards) |> Maybe.withDefault False then
+                                "Choose return cards"
+
+                             else
+                                "Your cards"
+                            )
+                        ]
                     ]
-                , span [ class "collection-count" ] [ text (String.fromInt (List.length model.collection) ++ " cards") ]
+                , span [ class "collection-count" ]
+                    [ text
+                        (String.fromInt (List.length model.tradeSelection)
+                            ++ " selected · "
+                            ++ String.fromInt (List.length model.collection)
+                            ++ " cards"
+                        )
+                    ]
                 ]
             , if List.isEmpty model.collection then
                 div [ class "empty-state" ]
-                    [ h3 [] [ text "No cards to trade yet" ]
-                    , p [ class "muted" ] [ text "Draw a pack from the Cards tab first." ]
+                    [ h3 [] [ text "No cards to trade" ]
+                    , button [ class "button button-outline", onClick (ChangeTab CardsTab) ] [ text "Draw pack" ]
                     ]
 
               else
-                div [ class "card-grid" ] (List.map (viewCard model) model.collection)
+                div [ class "card-grid trade-card-grid" ] (List.map (viewTradeCardOption model) model.collection)
+            ]
+        ]
+
+
+viewTradeSession : Model -> Html Msg
+viewTradeSession model =
+    section [ class "panel trade-session-panel" ]
+        [ div [ class "panel-heading" ]
+        [ div [] [ h3 [] [ text "Exchange" ] ]
+            , span [ class "pack-count" ]
+                [ text
+                    (case model.tradeSession of
+                        Nothing ->
+                            "NO ACTIVE TRADE"
+
+                        Just session ->
+                            case session.phase of
+                                AwaitingOfferResponse ->
+                                    "OFFER SENT"
+
+                                ChoosingReturnCards ->
+                                    "YOUR TURN"
+
+                                AwaitingTradeCommit ->
+                                    "AWAITING CONFIRM"
+
+                                ReviewingTrade ->
+                                    "REVIEW"
+
+                                AwaitingTradeReceipt ->
+                                    "COMPLETING"
+
+                                AwaitingTradeCancellation ->
+                                    "CANCELLING"
+                    )
+                ]
+            ]
+        , case model.tradeSession of
+            Nothing ->
+                div [ class "trade-session-empty" ]
+                    [ button
+                        [ class "button button-gold"
+                        , onClick StartTrade
+                        , disabled (List.isEmpty model.tradeSelection || model.connectedDevice == Nothing)
+                        ]
+                        [ text                         (if List.isEmpty model.tradeSelection then
+                            "Select cards"
+
+                         else
+                            "Offer " ++ String.fromInt (List.length model.tradeSelection)
+                        ) ]
+                    ]
+
+            Just session ->
+                let
+                    ( yourCards, theirCards ) =
+                        case session.phase of
+                            ChoosingReturnCards ->
+                                ( selectedTradeCards model, session.remoteCards )
+
+                            _ ->
+                                ( session.localCards, session.remoteCards )
+                in
+                div []
+                    [ div [ class "trade-exchange-summary" ]
+                        [ viewTradeSide "Your cards" yourCards
+                        , span [ class "trade-exchange-mark", attribute "aria-hidden" "true" ] [ text "⇄" ]
+                        , viewTradeSide "Their cards" theirCards
+                        ]
+                    , p [ class "muted trade-session-status" ]
+                        [ text
+                            (case session.phase of
+                                AwaitingOfferResponse ->
+                                    "Waiting for their return"
+
+                                ChoosingReturnCards ->
+                                    "Choose return cards"
+
+                                AwaitingTradeCommit ->
+                                    "Waiting for confirmation"
+
+                                ReviewingTrade ->
+                                    "Review and confirm"
+
+                                AwaitingTradeReceipt ->
+                                    "Completing..."
+
+                                AwaitingTradeCancellation ->
+                                    "Cancelling..."
+                            )
+                        ]
+                    , div [ class "trade-session-actions" ]
+                        [ case session.phase of
+                            ChoosingReturnCards ->
+                                button
+                                    [ class "button button-gold"
+                                    , onClick SendTradeCounter
+                                    , disabled (List.isEmpty model.tradeSelection || model.connectedDevice == Nothing)
+                                    ]
+                                    [ text ("Offer " ++ String.fromInt (List.length model.tradeSelection)) ]
+
+                            ReviewingTrade ->
+                                button [ class "button button-gold", onClick ConfirmTrade ] [ text "Confirm trade" ]
+
+                            AwaitingTradeReceipt ->
+                                text ""
+
+                            AwaitingTradeCancellation ->
+                                text ""
+
+                            _ ->
+                                text ""
+                        , if session.phase == AwaitingTradeReceipt || session.phase == AwaitingTradeCancellation then
+                            text ""
+
+                          else
+                            button [ class "button button-quiet", onClick CancelTrade ] [ text "Cancel" ]
+                        ]
+                    ]
+        ]
+
+
+viewTradeSide : String -> List Card -> Html Msg
+viewTradeSide heading cards =
+    section [ class "trade-side" ]
+        [ h4 [] [ text heading ]
+        , if List.isEmpty cards then
+            p [ class "muted small" ] [ text "None" ]
+
+          else
+            ul []
+                (List.map
+                    (\card ->
+                        li []
+                            [ span [] [ text card.name ]
+                            , span [ class "trade-card-rarity" ] [ text (rarityToString card.rarity) ]
+                            , span [ class "trade-card-stats" ]
+                                [ text
+                                    (String.fromInt card.stats.health
+                                        ++ " HP · "
+                                        ++ String.fromInt card.stats.attack
+                                        ++ " ATK · "
+                                        ++ String.fromInt card.stats.defense
+                                        ++ " DEF"
+                                    )
+                                ]
+                            ]
+                    )
+                    cards
+                )
+        ]
+
+
+viewTradeCardOption : Model -> Card -> Html Msg
+viewTradeCardOption model card =
+    let
+        isSelected =
+            List.member card.id model.tradeSelection
+
+        canSelect =
+            model.tradeSession
+                |> Maybe.map (\session -> session.phase == ChoosingReturnCards)
+                |> Maybe.withDefault True
+    in
+    div [ class "trade-card-option" ]
+        [ viewCard model card
+        , button
+            [ class
+                (if isSelected then
+                    "button button-small button-gold trade-card-toggle"
+
+                 else
+                    "button button-small button-outline trade-card-toggle"
+                )
+            , onClick (ToggleTradeCard card.id)
+            , disabled (not canSelect || not (tradeCardsAvailable model [ card ]))
+            ]
+            [ text
+                (if isSelected then
+                    "Remove from offer"
+
+                 else
+                    "Add to offer"
+                )
             ]
         ]
 
@@ -2808,34 +4119,49 @@ viewBattlePage model =
     section [ class "page-content battle-page" ]
         [ div [ class "section-heading battle-heading" ]
             [ div []
-                [ p [ class "eyebrow" ] [ text "SIX SLOTS · SEEDED DUELS" ]
-                , h2 [] [ text "Battle" ]
-                , p [ class "muted" ] [ text "Build a legal six-card deck, lock your slot order, and connect over Bluetooth to challenge another player." ]
+                [ h2 [] [ text "Battle" ]
                 ]
-            , span [ class "trade-mark" ] [ text "⚔" ]
+            , div [ class "battle-heading-actions" ]
+                [ button
+                    [ class "button button-outline battle-guide-toggle"
+                    , onClick ToggleBattleGuide
+                    , attribute "aria-expanded"
+                        (if model.battleGuideOpen then
+                            "true"
+
+                         else
+                            "false"
+                        )
+                    ]
+                    [ text "Guide" ]
+                , span [ class "trade-mark", attribute "aria-hidden" "true" ] [ text "⚔" ]
+                ]
             ]
+        , if model.battleGuideOpen then
+            viewBattleGuide
+
+          else
+            text ""
         , div [ class "battle-columns" ]
             [ section [ class "panel deck-builder" ]
                 [ div [ class "panel-heading" ]
                     [ div []
-                        [ p [ class "eyebrow" ] [ text "YOUR BATTLE DECK" ]
-                        , h3 [] [ text "Choose and order six" ]
+                        [ h3 [] [ text "Your deck" ]
                         ]
                     , span [ class (if List.length chosen == 6 && deckCost <= 20 then "deck-count valid" else "deck-count") ]
                         [ text (String.fromInt (List.length chosen) ++ " / 6 · " ++ String.fromInt deckCost ++ " / 20 cost") ]
                     ]
-                , p [ class "muted small" ] [ text "Choose cards from your collection. The order you choose is the duel slot order; use the arrows to change it before locking." ]
                 , if List.isEmpty model.collection then
                     div [ class "empty-state deck-empty" ]
-                        [ h3 [] [ text "Your battle deck is empty" ]
-                        , p [ class "muted" ] [ text "Draw a pack on the Cards tab first." ]
+                        [ h3 [] [ text "No cards yet" ]
+                        , button [ class "button button-outline", onClick (ChangeTab CardsTab) ] [ text "Draw pack" ]
                         ]
 
                   else
                     div [ class "battle-card-picker" ]
                         (List.map (viewBattleCardChoice model) model.collection)
                 , if List.isEmpty deckErrors then
-                    p [ class "deck-valid-message" ] [ text "Deck rules are satisfied." ]
+                    text ""
 
                   else
                     ul [ class "deck-errors" ] (List.map (\error -> li [] [ text error ]) deckErrors)
@@ -2847,40 +4173,48 @@ viewBattlePage model =
                         ]
                         [ text
                             (if model.battlePhase == BattlePreparing then
-                                "Preparing commitment..."
+                                    "Preparing..."
 
                              else if inProgress then
                                 "Battle in progress"
 
                              else if model.battlePhase == BattleAborted || model.battlePhase == BattleWon || model.battlePhase == BattleLost || model.battlePhase == BattleDrawn then
-                                "Start another battle"
+                                "Battle again"
 
                              else
-                                "Lock order & challenge"
+                                "Challenge"
                             )
                         ]
                     , if model.connectedDevice == Nothing then
-                        button [ class "button button-outline", onClick (ChangeTab TradingTab) ] [ text "Connect in Trading" ]
+                        button [ class "button button-outline", onClick (ChangeTab TradingTab) ] [ text "Connect" ]
 
                       else
-                        span [ class "muted small" ] [ text ("Connected to " ++ (Maybe.withDefault "player" (Maybe.map .name model.connectedDevice))) ]
+                        text ""
                     ]
                 ]
             , section [ class "panel battle-status-panel" ]
-                [ p [ class "eyebrow" ] [ text "BATTLE STATUS" ]
-                , h3 [] [ text (battlePhaseLabel model.battlePhase) ]
-                , p [ class "muted battle-status-copy" ] [ text (battlePhaseDescription model) ]
+                [ h3 [] [ text (battlePhaseLabel model.battlePhase) ]
+                , if model.battlePhase == BattleResolving then
+                    div [ class "battle-resolving", attribute "role" "status", attribute "aria-live" "polite" ]
+                        [ span [ class "battle-resolving-sigil", attribute "aria-hidden" "true" ] [ text "⚔" ]
+                        , strong [ class "battle-resolving-copy" ] [ text "Resolving duels..." ]
+                        , div [ class "battle-resolving-slots", attribute "aria-hidden" "true" ]
+                            (List.map (\slot -> span [ class "battle-resolving-slot" ] [ text slot ]) [ "1", "2", "3", "4", "5", "6" ])
+                        ]
+
+                  else
+                    text ""
                 , if model.battleError == "" then
                     text ""
 
                   else
                     p [ class "battle-error" ] [ text model.battleError ]
                 , if List.isEmpty model.battleOpponentDeck then
-                    p [ class "hint" ] [ text "Once connected, both players lock their decks. The opponent's order stays hidden until both seed commitments are exchanged." ]
+                    text ""
 
                   else
                     div [ class "opponent-deck" ]
-                        [ p [ class "eyebrow" ] [ text "OPPONENT'S SHARED DECK · ORDER HIDDEN" ]
+                        [ h4 [] [ text "Opponent deck" ]
                         , ul [] (List.map (\card -> li [] [ text (card.name ++ " · " ++ rarityToString card.rarity) ]) model.battleOpponentDeck)
                         ]
                 , if List.isEmpty model.prizeOutbox then
@@ -2888,12 +4222,165 @@ viewBattlePage model =
 
                   else
                     div [ class "outbox-notice" ]
-                        [ p [] [ text (String.fromInt (List.length model.prizeOutbox) ++ " prize transfer(s) awaiting confirmation.") ]
-                        , p [ class "muted small" ] [ text "Reconnect to the same player in Trading to retry safely; the queued card stays removed until delivery is confirmed." ]
+                        [ p [] [ text (String.fromInt (List.length model.prizeOutbox) ++ " prize pending · reconnect to retry") ]
                         ]
                 ]
             ]
         , viewBattleResult model
+        ]
+
+
+viewBattleGuide : Html Msg
+viewBattleGuide =
+    section [ class "panel battle-guide" ]
+        [ div [ class "panel-heading" ]
+            [ div []
+                [ h3 [] [ text "Battle guide" ]
+                ]
+            , button [ class "modal-close guide-close", onClick ToggleBattleGuide, title "Close battle guide" ] [ text "×" ]
+            ]
+        , div [ class "battle-guide-columns" ]
+            [ div [ class "battle-guide-stats" ]
+                [ viewGuideStat "Health" "Survival · affects points"
+                , viewGuideStat "Attack" "Physical damage"
+                , viewGuideStat "Defense" "Blocks physical"
+                , viewGuideStat "Special Attack" "Arcane damage"
+                , viewGuideStat "Special Defense" "Blocks arcane"
+                , viewGuideStat "Speed" "Strikes first · breaks ties"
+                ]
+            , div [ class "battle-guide-flow" ]
+                [ h4 [] [ text "6 matchups · points decide · speed breaks ties" ]
+                ]
+            ]
+        ]
+
+
+viewGuideStat : String -> String -> Html Msg
+viewGuideStat name description =
+    article [ class "battle-guide-stat" ]
+        [ h4 [] [ text name ]
+        , p [] [ text description ]
+        ]
+
+
+cardDefinitionKey : { a | name : String, rarity : Rarity, stats : Stats, artUrl : Maybe String } -> String
+cardDefinitionKey card =
+    Encode.encode 0
+        (Encode.object
+            [ ( "name", Encode.string card.name )
+            , ( "rarity", Encode.string (rarityToString card.rarity) )
+            , ( "stats", encodeStats card.stats )
+            , ( "artUrl", card.artUrl |> Maybe.map Encode.string |> Maybe.withDefault Encode.null )
+            ]
+        )
+
+
+viewStatsPage : Model -> Html Msg
+viewStatsPage model =
+    let
+        uniqueCatalog =
+            List.foldl
+                (\template known ->
+                    if List.any (\entry -> cardDefinitionKey entry == cardDefinitionKey template) known then
+                        known
+
+                    else
+                        template :: known
+                )
+                []
+                model.cardCatalog
+
+        collectedDefinitions =
+            List.foldl
+                (\card known ->
+                    let
+                        key =
+                            cardDefinitionKey card
+                    in
+                    if List.any (\template -> cardDefinitionKey template == key) uniqueCatalog
+                        && not (List.any (\entry -> cardDefinitionKey entry == key) known) then
+                        card :: known
+
+                    else
+                        known
+                )
+                []
+                model.collection
+
+        librarySize =
+            List.length uniqueCatalog
+
+        collectedCount =
+            List.length collectedDefinitions
+
+        collectionPercent =
+            if librarySize == 0 then
+                0
+
+            else
+                round (toFloat collectedCount * 100 / toFloat librarySize)
+
+        progressWidth =
+            String.fromInt collectionPercent ++ "%"
+    in
+    section [ class "page-content stats-page" ]
+        [ div [ class "section-heading" ]
+            [ div []
+                [ h2 [] [ text "Stats" ]
+                ]
+            , span [ class "stats-heading-icon", attribute "aria-hidden" "true" ] [ text "✧" ]
+            ]
+        , div [ class "stats-grid" ]
+            [ viewStatCard "Packs opened" (String.fromInt model.stats.packsDrawn) "▤"
+            , viewStatCard "Cards drawn" (String.fromInt (model.stats.packsDrawn * cardsPerDraw)) "✦"
+            , viewStatCard "Trades completed" (String.fromInt model.stats.tradesCompleted) "⇄"
+            , viewStatCard "Cards exchanged" (String.fromInt model.stats.cardsTraded) "♧"
+            , viewStatCard "Battles fought" (String.fromInt model.stats.battlesPlayed) "⚔"
+            , viewStatCard "W / L / D"
+                (String.fromInt model.stats.battlesWon
+                    ++ " / "
+                    ++ String.fromInt model.stats.battlesLost
+                    ++ " / "
+                    ++ String.fromInt model.stats.battlesDrawn
+                )
+                "⚑"
+            ]
+        , section [ class "panel collection-progress" ]
+            [ div [ class "collection-progress-heading" ]
+                [ div []
+                    [ h3 [] [ text "Collection" ]
+                    ]
+                , strong [ class "collection-percent" ] [ text progressWidth ]
+                ]
+            , div
+                [ class "collection-progress-track"
+                , attribute "role" "progressbar"
+                , attribute "aria-label" "Unique cards collected"
+                , attribute "aria-valuemin" "0"
+                , attribute "aria-valuemax" (String.fromInt (max 1 librarySize))
+                , attribute "aria-valuenow" (String.fromInt collectedCount)
+                ]
+                [ div [ class "collection-progress-fill", Html.Attributes.style "width" progressWidth ] [] ]
+            , p [ class "muted collection-progress-copy" ]
+                [ text
+                    (String.fromInt collectedCount
+                    ++ " / "
+                        ++ String.fromInt librarySize
+                    ++ " unique cards"
+                    )
+                ]
+            ]
+        , p [ class "stats-history-note" ]
+            [ text "Tracking starts with this version." ]
+        ]
+
+
+viewStatCard : String -> String -> String -> Html Msg
+viewStatCard label value icon =
+    article [ class "stat-card" ]
+        [ span [ class "stat-icon", attribute "aria-hidden" "true" ] [ text icon ]
+        , p [ class "eyebrow" ] [ text label ]
+        , strong [ class "stat-value" ] [ text value ]
         ]
 
 
@@ -2965,177 +4452,211 @@ battlePhaseLabel : BattlePhase -> String
 battlePhaseLabel phase =
     case phase of
         BattleIdle ->
-            "Ready when you are"
+            "Ready"
 
         BattlePreparing ->
-            "Creating a secure seed commitment..."
+            "Preparing..."
 
         BattleCommitted ->
-            "Waiting for both deck commitments"
+            "Waiting for player"
 
         BattleRevealing ->
-            "Verifying the revealed slot orders"
+            "Verifying"
 
         BattleResolving ->
-            "Resolving six seeded duels"
+            "Resolving"
 
         BattleWaitingForResult ->
-            "Waiting for the opponent's result check"
+            "Verifying result"
 
         BattleWaitingForPrize ->
-            "Victory verified · waiting for the prize"
+            "Prize pending"
 
         BattleWon ->
-            "Victory · prize received"
+            "Victory"
 
         BattleLost ->
-            "Defeat · prize queued for delivery"
+            "Defeat · prize pending"
 
         BattleDrawn ->
-            "Draw · no card changed hands"
+            "Draw"
 
         BattleAborted ->
-            "Battle stopped safely"
-
-
-battlePhaseDescription : Model -> String
-battlePhaseDescription model =
-    case model.battlePhase of
-        BattleIdle ->
-            "No battle is active. Both devices must be connected and use the same rule version."
-
-        BattlePreparing ->
-            "Generating a private random seed and commitment on this device."
-
-        BattleCommitted ->
-            "Decks and commitments are exchanged before either slot order is revealed."
-
-        BattleRevealing ->
-            "Both devices verify the opponent's seed, nonce, and committed order."
-
-        BattleResolving ->
-            "Both devices run the same deterministic damage and speed rules."
-
-        BattleWaitingForResult ->
-            "The local result is ready; the prize is blocked until hashes match."
-
-        BattleWaitingForPrize ->
-            "Your result is verified. The losing device will transfer one card."
-
-        BattleWon ->
-            "The battle and prize transfer have both been confirmed."
-
-        BattleLost ->
-            "Your card is safely held in the outbox until the opponent confirms receipt."
-
-        BattleDrawn ->
-            "The battle was tied after speed tiebreakers. No prize is awarded."
-
-        BattleAborted ->
-            "No prize was transferred. Correct the issue and start a fresh battle."
+            "Stopped safely"
 
 
 viewBattleResult : Model -> Html Msg
 viewBattleResult model =
-    case model.battleResult of
-        Nothing ->
-            text ""
+    if not model.battleFinalized then
+        text ""
 
-        Just result ->
-            let
-                localScore =
-                    if model.battleLocalIsA then
-                        result.scoreA
+    else
+        case model.battleResult of
+            Nothing ->
+                text ""
 
-                    else
-                        result.scoreB
+            Just result ->
+                let
+                    localScore =
+                        if model.battleLocalIsA then
+                            result.scoreA
 
-                opponentScore =
-                    if model.battleLocalIsA then
-                        result.scoreB
+                        else
+                            result.scoreB
 
-                    else
-                        result.scoreA
+                    opponentScore =
+                        if model.battleLocalIsA then
+                            result.scoreB
 
-                localWinner =
-                    (result.winner == "A" && model.battleLocalIsA)
-                        || (result.winner == "B" && not model.battleLocalIsA)
+                        else
+                            result.scoreA
 
-                localDeckCards =
-                    battleDeck model
-            in
-            section [ class "battle-result panel" ]
-                [ div [ class "section-heading" ]
-                    [ div []
-                        [ p [ class "eyebrow" ] [ text "VERIFIED BATTLE RESULT" ]
-                        , h3 [] [ text (if result.winner == "draw" then "A hard-fought draw" else if localWinner then "Victory" else "Defeat") ]
+                    localWinner =
+                        (result.winner == "A" && model.battleLocalIsA)
+                            || (result.winner == "B" && not model.battleLocalIsA)
+
+                    orderedOpponentDeck =
+                        List.filterMap
+                            (\cardId ->
+                                model.battleOpponentDeck
+                                    |> List.filter (\card -> card.id == cardId)
+                                    |> List.head
+                            )
+                            model.battleRemoteOrder
+                in
+                section [ class "battle-result panel" ]
+                    [ div [ class "section-heading" ]
+                        [ div []
+                            [ p [ class "eyebrow" ] [ text "BATTLE RECAP" ]
+                            , h3 [] [ text (if result.winner == "draw" then "Draw" else if localWinner then "Victory" else "Defeat") ]
+                            ]
+                        , span [ class "battle-score" ] [ text (formatBattleScore localScore ++ " — " ++ formatBattleScore opponentScore) ]
                         ]
-                    , span [ class "battle-score" ] [ text (formatBattleScore localScore ++ " — " ++ formatBattleScore opponentScore) ]
-                    ]
-                , p [ class "muted small" ]
-                    [ text ("Team speed: " ++ String.fromInt (if model.battleLocalIsA then result.speedA else result.speedB)
-                        ++ " vs "
-                        ++ String.fromInt (if model.battleLocalIsA then result.speedB else result.speedA)
-                    )
-                    ]
-                , div [ class "duel-results" ]
-                    (List.indexedMap
-                        (\index duel ->
-                            let
-                                localDuelWon =
-                                    (duel.winner == "A" && model.battleLocalIsA)
-                                        || (duel.winner == "B" && not model.battleLocalIsA)
-
-                                duelLabel =
-                                    if duel.winner == "draw" then
-                                        "Draw"
-
-                                    else if localDuelWon then
-                                        "Win"
-
-                                    else
-                                        "Loss"
-
-                                localHp =
-                                    if model.battleLocalIsA then
-                                        duel.hpA
-
-                                    else
-                                        duel.hpB
-
-                                localDuelScore =
-                                    if model.battleLocalIsA then
-                                        duel.scoreA
-
-                                    else
-                                        duel.scoreB
-
-                                opponentHp =
-                                    if model.battleLocalIsA then
-                                        duel.hpB
-
-                                    else
-                                        duel.hpA
-
-                                cardName =
-                                    localDeckCards
-                                        |> List.drop index
-                                        |> List.head
-                                        |> Maybe.map .name
-                                        |> Maybe.withDefault ("Slot " ++ String.fromInt (index + 1))
-                            in
-                            div [ class ("duel-result duel-" ++ String.toLower duelLabel) ]
-                                [ span [ class "duel-slot" ] [ text (String.fromInt (index + 1)) ]
-                                , div [ class "duel-result-copy" ]
-                                    [ strong [] [ text cardName ]
-                                    , span [] [ text (duelLabel ++ " · " ++ formatBattleScore localDuelScore ++ " pts · " ++ String.fromInt duel.rounds ++ " rounds") ]
-                                    ]
-                                , span [ class "duel-hp" ] [ text (String.fromInt localHp ++ " : " ++ String.fromInt opponentHp ++ " HP") ]
-                                ]
+                    , p [ class "muted small" ]
+                        [ text ("Speed "
+                            ++ String.fromInt (if model.battleLocalIsA then result.speedA else result.speedB)
+                            ++ " — "
+                            ++ String.fromInt (if model.battleLocalIsA then result.speedB else result.speedA)
                         )
-                        result.duels
-                    )
-                ]
+                        ]
+                    , div [ class "duel-results" ]
+                        (List.indexedMap
+                            (\index duel ->
+                                let
+                                    localDuelWon =
+                                        (duel.winner == "A" && model.battleLocalIsA)
+                                            || (duel.winner == "B" && not model.battleLocalIsA)
+
+                                    duelLabel =
+                                        if duel.winner == "draw" then
+                                            "Draw"
+
+                                        else if localDuelWon then
+                                            "Win"
+
+                                        else
+                                            "Loss"
+
+                                    localHp =
+                                        if model.battleLocalIsA then
+                                            duel.hpA
+
+                                        else
+                                            duel.hpB
+
+                                    opponentHp =
+                                        if model.battleLocalIsA then
+                                            duel.hpB
+
+                                        else
+                                            duel.hpA
+
+                                    localDuelScore =
+                                        if model.battleLocalIsA then
+                                            duel.scoreA
+
+                                        else
+                                            duel.scoreB
+
+                                    opponentDuelScore =
+                                        if model.battleLocalIsA then
+                                            duel.scoreB
+
+                                        else
+                                            duel.scoreA
+
+                                    localCard =
+                                        List.drop index model.battleLocalDeck |> List.head
+
+                                    opponentCard =
+                                        List.drop index orderedOpponentDeck |> List.head
+
+                                    localName =
+                                        localCard |> Maybe.map .name |> Maybe.withDefault ("Your card · slot " ++ String.fromInt (index + 1))
+
+                                    opponentName =
+                                        opponentCard |> Maybe.map .name |> Maybe.withDefault ("Opponent · slot " ++ String.fromInt (index + 1))
+
+                                    localMaxHealth =
+                                        localCard |> Maybe.map (.stats >> .health) |> Maybe.withDefault localHp
+
+                                    opponentMaxHealth =
+                                        opponentCard |> Maybe.map (.stats >> .health) |> Maybe.withDefault opponentHp
+                                in
+                                article [ class ("duel-result duel-" ++ String.toLower duelLabel) ]
+                                    [ div [ class "duel-result-heading" ]
+                                        [ span [ class "duel-slot" ] [ text (String.fromInt (index + 1)) ]
+                                        , div [ class "duel-matchup" ]
+                                            [ strong [] [ text localName ]
+                                            , span [ class "duel-versus" ] [ text "vs" ]
+                                            , strong [] [ text opponentName ]
+                                            ]
+                                        , span [ class "duel-outcome" ] [ text duelLabel ]
+                                        ]
+                                    , div [ class "duel-result-meta" ]
+                                        [ text
+                                            (String.fromInt duel.rounds
+                                                ++ (if duel.rounds == 1 then
+                                                        " round"
+
+                                                    else
+                                                        " rounds"
+                                                   )
+                                                ++ " · Points "
+                                                ++ formatBattleScore localDuelScore
+                                                ++ " — "
+                                                ++ formatBattleScore opponentDuelScore
+                                            )
+                                        ]
+                                    , div [ class "duel-health-bars" ]
+                                        [ viewBattleHealth "Your HP" localHp localMaxHealth
+                                        , viewBattleHealth "Opponent HP" opponentHp opponentMaxHealth
+                                        ]
+                                    ]
+                            )
+                            result.duels
+                        )
+                    ]
+
+
+viewBattleHealth : String -> Int -> Int -> Html Msg
+viewBattleHealth label remainingHealth maximumHealth =
+    let
+        safeMaximum =
+            max 1 maximumHealth
+
+        safeRemaining =
+            max 0 remainingHealth
+
+        percentage =
+            min 100 (safeRemaining * 100 // safeMaximum)
+    in
+    div [ class "duel-health-line" ]
+        [ span [ class "duel-health-label" ] [ text label ]
+        , div [ class "duel-health-track" ]
+            [ div [ class "duel-health-fill", Html.Attributes.style "width" (String.fromInt percentage ++ "%") ] [] ]
+        , span [ class "duel-health-value" ] [ text (String.fromInt safeRemaining ++ " / " ++ String.fromInt safeMaximum) ]
+        ]
 
 
 formatBattleScore : Float -> String
@@ -3153,7 +4674,7 @@ viewActivity log =
 
     else
         section [ class "activity-section" ]
-            [ p [ class "eyebrow" ] [ text "RECENT CHRONICLE" ]
+            [ h3 [] [ text "Activity" ]
             , ul [ class "activity-list" ]
                 (List.take 4 (List.map (\entry -> li [] [ text entry ]) log))
             ]
@@ -3205,6 +4726,13 @@ viewCardDetails model card =
     let
         isPending =
             model.pendingTradeId == Just card.id
+                || (model.tradeSession
+                        |> Maybe.map (\session -> List.any (\offered -> offered.id == card.id) session.localCards)
+                        |> Maybe.withDefault False
+                   )
+
+        selectedForOffer =
+            List.member card.id model.tradeSelection
 
         matchingTrade =
             model.tradeOutbox
@@ -3248,8 +4776,7 @@ viewCardDetails model card =
                             ]
                     )
                 , div [ class "modal-card-details" ]
-                    [ p [ class "muted" ] [ text "Card stats" ]
-                    , div [ class "stats-row modal-stats" ]
+                    [ div [ class "stats-row modal-stats" ]
                         [ viewStat "HEALTH" card.stats.health
                         , viewStat "ATTACK" card.stats.attack
                         , viewStat "DEFENSE" card.stats.defense
@@ -3257,7 +4784,6 @@ viewCardDetails model card =
                         , viewStat "SP. DEF" card.stats.specialDefense
                         , viewStat "SPEED" card.stats.speed
                         ]
-                    , p [ class "muted small" ] [ text ("Dismiss value: " ++ String.fromInt (tokensForRarity card.rarity) ++ " tokens") ]
                     , div [ class "modal-actions" ]
                         [ button
                             [ class "button button-quiet"
@@ -3269,20 +4795,33 @@ viewCardDetails model card =
                         , button
                             [ class "button button-outline"
                             , onClick (OfferCard card.id)
-                            , disabled (model.connectedDevice == Nothing || model.pendingTradeId /= Nothing || battleCardLocked || queuedForAnotherPlayer)
+                            , disabled
+                                (isPending
+                                    || (model.tradeSession
+                                            |> Maybe.map (\session -> session.phase /= ChoosingReturnCards)
+                                            |> Maybe.withDefault False
+                                       )
+                                    || (model.pendingTradeId /= Nothing)
+                                    || battleCardLocked
+                                    || queuedForAnotherPlayer
+                                    || matchingTrade /= Nothing
+                                )
                             ]
                             [ text
                                 (if isPending then
-                                    "Sending..."
+                                    "Locked in exchange"
 
                                  else if queuedForAnotherPlayer then
                                     "Queued for other player"
 
                                  else if matchingTrade /= Nothing then
-                                    "Retry trade"
+                                    "Trade already pending"
+
+                                 else if selectedForOffer then
+                                    "Remove from offer"
 
                                  else
-                                    "Trade"
+                                    "Add to offer"
                                 )
                             ]
                         ]
@@ -3304,9 +4843,7 @@ viewDevice : Device -> Html Msg
 viewDevice device =
     li [ class "device-row" ]
         [ div []
-            [ h3 [] [ text device.name ]
-            , p [ class "muted small" ] [ text "Nearby player" ]
-            ]
+            [ h3 [] [ text device.name ] ]
         , button [ class "button button-small button-gold", onClick (ConnectToDevice device.id) ]
             [ text "Connect" ]
         ]
